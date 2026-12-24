@@ -40,7 +40,7 @@ if sys.argv[1] == 'compactar':
     for k, V in I['variantes'].items():
         for v, d in V.items():
             for t in ([None] if isinstance(d['idx'], list) else list(d['idx'])): T.append((k, v, t, str(aud / f'x-{k}-{v}{"" if t is None else "_" + str(t)}.mp3'), d['idx'] if t is None else d['idx'][t]))
-    with ProcessPoolExecutor(4) as ex: R = list(ex.map(_compacto, [(r, i, 'ruido' if k in ('kick', 'palmas', 'percus', 'platillos', 'loop', 'golpes') else 'largo' if k in ('sinte', 'lead', 'coro', 'colchon') else 'nota', claves(k)) for k, v, t, r, i in T]))
+    with ProcessPoolExecutor(4) as ex: R = list(ex.map(_compacto, [(r, i, 'ruido' if k in ('kick', 'palmas', 'percus', 'platillos', 'loop') else 'largo' if k in ('sinte', 'lead', 'coro', 'colchon') else 'nota', claves(k)) for k, v, t, r, i in T]))
     for (k, v, t, _, _), (o, a, b, n) in zip(T, R):
         if t is None: I['variantes'][k][v]['idx'] = o
         else: I['variantes'][k][v]['idx'][t] = o
@@ -245,15 +245,6 @@ def colchon_cuerdas():
         for m in ACORDE[arm[b]]: v = 1 + .003 * np.sin(2 * np.pi * (5 + rng.random()) * t + rng.random() * 6); f = nota(m) * v; x = x + sum(np.sin(2 * np.pi * h * np.cumsum(f) / SR + rng.random() * 6) / h ** 1.25 for h in range(1, 9)) * np.array([[.5 + .5 * rng.random()], [.5 + .5 * rng.random()]])
         poner('colchon', x * env(n, .35, 9, 1, .65), b)
 
-# ---------- golpes antes del drop ----------
-def siete(son, boom):
-    for i in range(7): poner('golpes', son(i) * (.5 + .08 * i), 71, i * 2)
-    for b in (72, 136): poner('golpes', boom, b)
-def golpes_madera():
-    w = muestra('elec_wood'); siete(lambda i: np.tanh(3 * w) , kick(40, 110, .05, .8, 1.3, .4, 2.5, 1.5))
-def golpes_metal():
-    n = int(.7 * SR); siete(lambda i: np.stack([fm(hz(38 + d), n, 2.76, 5, .09) for d in (0, .1)]) * env(n, .001, .14, 0, .1) + .8 * kick(60, 120, .03, .16, 1.6, .5, 2, .7), kick(40, 110, .05, .8, 1.3, .4, 2.5, 1.5) + .4 * np.stack([fm(hz(38 + d), int(1.5 * SR), 2.76, 6, .5) for d in (0, .1)]) * env(int(1.5 * SR), .001, .5, 0, .3))
-
 # ---------- sonidos que no estan en el tema y se pueden sumar ----------
 OCUPA2 = [b for b in KICK if 32 <= b < 168]
 def acorde_corto(largo, corte0, brillo, pasos, oct_=0):
@@ -283,8 +274,7 @@ def sub_grave():
     for b in range(56, 176):
         n = int(1.02 * B); f = nota(BAJO[arm[b]]); poner('sub', np.tanh(1.3 * np.sin(2 * np.pi * f * T_(n))) * env(n, .03, 9, 1, .05), b)
 CUAL = 'stab'; VOL.update(stab=-22, lead=-20, coro=-24, sub=-20); MONO.add('sub')
-RITMO = dict(golpes=[('madera', 'Madera', golpes_madera), ('metal', 'Metal', golpes_metal)],
-             kick=[('profundo', 'Profundo', kick_profundo), ('seco', 'Seco', kick_seco), ('retumbe', 'Con retumbe', kick_retumbe), ('roto', 'Distorsionado', kick_roto)],
+RITMO = dict(kick=[('profundo', 'Profundo', kick_profundo), ('seco', 'Seco', kick_seco), ('retumbe', 'Con retumbe', kick_retumbe), ('roto', 'Distorsionado', kick_roto)],
              palmas=[('909', 'Clap 909', palmas_909), ('caja', 'Caja seca', palmas_caja), ('grandes', 'Grandes', palmas_grandes), ('chasquido', 'Chasquido', palmas_chasquido)],
              percus=[('minima', 'Mínima', percus_minima)],
              platillos=[('909', '909 brillante', platillos_909), ('cerrados', 'Cerrados', platillos_cerrados), ('oscuros', 'Oscuros', platillos_oscuros)],

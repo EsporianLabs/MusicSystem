@@ -47,6 +47,25 @@ function irReverb(ctx, seg = 3.6) {
 // Un canal puede ser una pista del tema o uno agregado a mano, que toma prestado el sonido de otra ("de")
 const fte = (E, id) => E.p[id].de ?? id, idsDe = (INFO, E) => [...INFO.orden.filter(i => !E.q.includes(i)), ...E.ex];
 
+// ---------- quiebres: lo que pasa antes de cada drop ----------
+// Que se dispara y cuando, segun lo elegido en "Antes del drop". p: que pieza del juego. rampa: entra o sale de a poco
+function eventos(INFO, E, f) {
+  const o = []; if (!INFO.sueltos) return o;
+  for (const D of DROPS) {
+    const x = E.tr[D], T = TRANS[x.t], a = D - T.largo;
+    if (f === 'golpes') { for (const [t, p, g, st] of T.ev) o.push({ b: D + t, tipo: f, v: x.s, p, g, st }); o.push({ b: D, tipo: f, v: x.s, p: 4, g: 1, st: 0 }); }
+    if (f === 'gtr_quiebre' && x.g !== 'no' && T.largo) o.push({ b: D - 4, tipo: 'guitarra', v: x.g, p: 0, g: 1, st: 0, desde: a, hasta: D - (T.ev.some(q => q[1] === 3 && q[0] === -.5) ? .52 : .03), largo: 4 });
+    if (f === 'efectos') { const L = 6; o.push({ b: (T.largo ? a : D) - L, tipo: f, v: 'aire', p: 0, g: 1, st: 0, desde: Math.max(D - 8, (T.largo ? a : D) - L), largo: 6 }); if (T.aspira !== undefined) o.push({ b: D + T.aspira - 1.5, tipo: f, v: 'aire', p: 1, g: 1, st: 0, largo: 1.5 }); }
+    if (f === 'redoble' && x.r !== 'no') { const ini = D - 8, fin = T.largo ? a : D - .25, n = Math.round((fin - ini) * 16); let s = 0; while (s < n) { const r = s / n; o.push({ b: ini + s / 16, tipo: f, v: x.r, p: r < .45 ? 0 : r < .8 ? 1 : 2, g: (.1 + .75 * r ** 1.5) * (s % 4 ? .8 : 1), st: 0 }); s += r < .5 ? 4 : r < .75 ? 2 : 1; }
+      o.push({ b: fin, tipo: f, v: x.r, p: 2, g: .95, st: 0 }); }                          // el redoble termina en un golpe, no en el aire
+  }
+  return o.sort((x, y) => x.b - y.b);
+}
+// Los silencios puestos a mano mas los de cada quiebre
+const cortesDe = E => { const L = DROPS.filter(D => TRANS[E.tr[D].t].largo).map(D => { const T = TRANS[E.tr[D].t]; return { a: D - T.largo, b: D, D, tr: true, eco: false, sola: E.tr[D].g !== 'no', deja: ['golpes', 'gtr_quiebre', 'efectos'], calla: T.calla }; }); return [...L, ...E.cortes]; };
+// Cuanto tarda en irse cada sonido al empezar un corte, en segundos: lo sostenido se desvanece, lo que pega se corta corto
+const SUAVE = { colchon: .4, coro: .4, sub: .15, sinte: .25, lead: .2, stab: .15, arpegio: .18, guitarra: .22, voz: .14, cortes: .2, piano: .35, redoble: .3, efectos: .2 };
+
 function grafo(ctx, INFO, salida, crudo) {
   const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const F = (tipo, f, q = .707) => { const b = ctx.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; return b; };
@@ -103,9 +122,10 @@ function aplicar(g, E, INFO, t, b, ya) {
   const solo = Object.values(E.p).some(x => x.s), rv = E.bpm / 240, tau = ya ? .001 : .012;
   const canta = +(INFO.vozenv[Math.max(0, Math.min(INFO.vozenv.length - 1, Math.floor(b * 16)))] || 0) / 9;
   // Silencios: en ese tramo solo suena lo que esta en "deja". Se reabre 40 ms antes para no comerse el golpe que sigue
-  const C = E.cortes.find(x => b >= x.a && b < x.b - .02), mudo = +(!!C && !C.deja.length);
-  if (g.mudo !== mudo) { g.mudo = mudo; for (const x of g.cola) x.gain.setTargetAtTime(1 - mudo, t, mudo ? .06 : .02); }
-  const set = (T, k, par, v) => { const u = T.ult[k]; if (u === undefined || Math.abs(u - v) > Math.abs(u) * .002 + 1e-5) { par.setTargetAtTime(v, t, tau); T.ult[k] = v; } };
+  const CT = cortesDe(E), C = CT.find(x => b >= x.a && b < x.b - .02), hueco = !!C?.tr && C.calla.some(([x, y]) => b >= C.D + x && b < C.D + y - .02), mudo = +(!!C && (!C.deja.length || (hueco && !C.sola)));
+  const lanza = CT.some(x => x.tr && b >= x.a - .3 && b < x.a), sube = C?.tr ? Math.max(0, valor(E.p.master.c.vol, C.D) - valor(E.p.master.c.vol, b) - 1) : 0;     // lanza: la ultima palabra se va con eco. sube: en el quiebre los golpes no quedan tapados por la bajada del master
+  if (g.mudo !== mudo) { g.mudo = mudo; for (const x of g.cola) x.gain.setTargetAtTime(1 - mudo, t, mudo ? C.seco ? .04 : hueco ? .14 : .3 : .02); }
+  const set = (T, k, par, v, lento) => { const u = T.ult[k]; if (u === undefined || Math.abs(u - v) > Math.abs(u) * .002 + 1e-5) { par.setTargetAtTime(v, t, ya ? tau : lento ?? tau); T.ult[k] = v; } };
   for (const id in g.tr) {
     const T = g.tr[id], p = E.p[id], v = k => valor(p.c[k], b, LOG.has(k));
     for (const k of ['dist', 'wob', 'fas', 'coro', 'trem']) {
@@ -116,17 +136,17 @@ function aplicar(g, E, INFO, t, b, ya) {
       const hz = k === 'coro' ? .6 : p.r[k] * rv, L = T.lfo[k];                          // el modulador arranca en fase con el compas
       if (ya || !L || L.hz !== hz) { if (L) try { L.s.stop(t); } catch { } const s = g.ctx.createBufferSource(); s.buffer = g.ondas[k]; s.loop = true; s.playbackRate.value = hz; s.connect(X.mod); s.start(t, ((b / rv * hz) % 1 + 1) % 1); T.lfo[k] = { s, hz }; }
     }
-    const f = v('filtro'), c = v('comp') / 100, umbral = c ? -8 - 28 * c : 0, razon = 1 + 5 * c, vol = v('vol');
+    const f = v('filtro'), c = v('comp') / 100, umbral = c ? -8 - 28 * c : 0, razon = 1 + 5 * c, fu = fte(E, id), vol = v('vol') + (C?.tr && (fu === 'golpes' || fu === 'gtr_quiebre') && v('vol') > -39.9 ? sube : 0);
     set(T, 'hp', T.hp.frequency, C && id === 'master' ? 20 : v('limpia')); set(T, 'lp', T.lp.frequency, f); set(T, 'lp2', T.lp2.frequency, f);
     set(T, 'gr', T.gr.gain, v('graves')); set(T, 'me', T.me.gain, v('medios')); set(T, 'ag', T.ag.gain, v('agudos'));
     set(T, 'co', T.co.threshold, umbral); set(T, 'ra', T.co.ratio, razon);
     set(T, 'po', T.po.gain, db(umbral * (1 - 1 / razon) * .32));                       // el navegador sube solo al comprimir: se compensa
     set(T, 'vo', T.vo.gain, vol <= -39.9 ? 0 : db(vol));
-    const es = E.gr.some(x => x.id === id), queda = C && !es && id !== 'master' && C.deja.includes(fte(E, id));
-    set(T, 'mu', T.mu.gain, id === 'master' ? 1 : (C && !es && !queda) || p.m || (solo && !p.s && !E.p[de[id]]?.s && !es) ? 0 : 1);
+    const es = E.gr.some(x => x.id === id), queda = C && !es && id !== 'master' && C.deja.includes(fu) && !(hueco && fu === 'golpes');
+    set(T, 'mu', T.mu.gain, id === 'master' ? 1 : (C && !es && !queda) || p.m || (solo && !p.s && !E.p[de[id]]?.s && !es) ? 0 : 1, C && !queda && !C.seco ? hueco && fu === 'golpes' ? .1 : SUAVE[fu] ?? .03 : undefined);
     if (id !== 'master') { set(T, 'ce', T.ce.gain, id === 'voz' ? 0 : -10 * canta * v('cede') / 100);
       const P = E.p[de[id]], vg = P ? valor(P.c.vol, b) : 0, q = P?.m || vg <= -39.9 ? 0 : db(vg);    // si el grupo baja, su reverb y su eco tambien
-      set(T, 'rev', T.rev.gain, (v('rev') / 100) ** 1.5 * 1.3 * q); set(T, 'eco', T.eco.gain, Math.max((v('eco') / 100) ** 1.5, queda && C.eco ? .5 : 0) * q); }
+      set(T, 'rev', T.rev.gain, (v('rev') / 100) ** 1.5 * 1.3 * q); set(T, 'eco', T.eco.gain, Math.max((v('eco') / 100) ** 1.5, queda && C.eco ? .5 : lanza && fu === 'voz' ? .75 : 0) * q); }
   }
   const d = 3 * 60 / E.bpm / 4; if (g.dl !== d) { g.dl = d; for (const x of g.del) x.delayTime.setValueAtTime(d, t); }
 }
@@ -148,13 +168,16 @@ function recordar(m, key, hacer, tope) {                                        
   const pr = hacer(); pr.catch(() => m.delete(key)); m.set(key, pr); while (m.size > tope) m.delete(m.keys().next().value); return pr;
 }
 let CARPETA = 'audio/';
-const bajar = ruta => recordar(archivos, ruta, () => fetch(CARPETA + ruta).then(r => { if (!r.ok) throw Error('No se pudo bajar el audio (' + r.status + ')'); return r.arrayBuffer(); }), 26);
+const bajar = ruta => recordar(archivos, ruta, () => fetch(CARPETA + ruta, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error('No se pudo bajar el audio (' + r.status + ')'); return r.arrayBuffer(); }), 26);
 let deco; function decodificar(ruta, [a, n]) { deco ??= new OfflineAudioContext(2, 1, SR); return recordar(cache, ruta + a, () => bajar(ruta).then(b => deco.decodeAudioData(b.slice(a, a + n))), 90); }
 async function traer(INFO, E, k, solo) {                                                // baja y decodifica un bloque de 4 compases (o un solo sonido del bloque)
   const o = {}, n2 = String(k >> 2).padStart(2, '0');
   await Promise.all((solo ? [solo] : idsDe(INFO, E)).map(async id => {
-    const f = fte(E, id), x = alt(INFO, E, id), gr = INFO.gan.ritmo[f] !== undefined ? 'ritmo' : 't' + E.tono, q = x ? porTono(x.idx, E.tono)[k] : INFO.bloques[gr][k][f]; if (!q) return;
+    const f = fte(E, id), x = alt(INFO, E, id), gr = INFO.gan.ritmo[f] !== undefined ? 'ritmo' : 't' + E.tono, q = x ? porTono(x.idx, E.tono)[k] : INFO.bloques[gr][k]?.[f]; if (!q) return;
     o[id] = await decodificar(x ? `x-${f}-${E.p[id].v}${Array.isArray(x.idx) ? '' : '_' + E.tono}.mp3` : `${gr}-${n2}.mp3`, q); }));
+  for (const id of solo ? [solo] : idsDe(INFO, E)) {                                     // las piezas sueltas que arrancan en este bloque
+    const L = eventos(INFO, E, fte(E, id)).filter(e => { const b = Math.max(e.b, e.desde ?? 0); return b >= k * BLOQUE && b < (k + 1) * BLOQUE; }); if (!L.length) continue;
+    o[id + '#'] = await Promise.all(L.map(async e => { const d = INFO.sueltos[e.tipo][e.v], t = Array.isArray(d.idx) ? '' : '_' + E.tono; return { ...e, st: e.st + (e.tipo === 'golpes' ? E.tono : 0), gan: d.gan, buf: await decodificar(`s-${e.tipo}-${e.v}${t}.mp3`, (t ? d.idx[E.tono] : d.idx)[e.p]) }; })); }
   return o;
 }
 
@@ -162,6 +185,16 @@ async function traer(INFO, E, k, solo) {                                        
 function sonar(g, INFO, E, bufs, k, t0, bar0, r) {
   const BAR = 240 / INFO.bpm, X = .005, out = [], ini = (k * BLOQUE - bar0) * BAR / r + t0, fin = ini + BLOQUE * BAR / r;
   for (const id in bufs) {
+    if (id.endsWith('#')) {
+      const T = g.tr[id.slice(0, -1)]; if (!T) continue;
+      for (const e of bufs[id]) {
+        const f = r * 2 ** (e.st / 12), s = g.ctx.createBufferSource(), v = g.ctx.createGain(), b0 = e.b, aT = b => (b - bar0) * BAR / r + t0, dur = e.largo ? e.largo * BAR / r : (e.buf.duration - MP3) / f, V = db(e.gan) * e.g;
+        let t = aT(b0), off = MP3; const ini = Math.max(t, e.desde ? aT(e.desde) : t, t0, g.ctx.currentTime), fin = Math.min(t + dur, e.hasta ? aT(e.hasta) : 1e9); if (ini >= fin - .02) continue; off += (ini - t) * f;
+        s.buffer = e.buf; s.playbackRate.value = f; s.connect(v).connect(T.e); if (ini > t + .001) { v.gain.setValueAtTime(0, ini); v.gain.linearRampToValueAtTime(V, ini + .03); } else v.gain.setValueAtTime(V, ini);
+        if (e.hasta) { v.gain.setValueAtTime(V, Math.max(ini + .03, fin - .06)); v.gain.linearRampToValueAtTime(0, Math.max(ini + .04, fin)); }
+        s.start(ini, off); s.stop(fin + .02); s.pid = id.slice(0, -1); s.sal = v; out.push(s); s.onended = () => { s.disconnect(); v.disconnect(); };
+      } continue;
+    }
     if (!g.tr[id]) continue;
     const V = db(ganancia(INFO, E, id));
     const s = g.ctx.createBufferSource(), v = g.ctx.createGain(); s.buffer = bufs[id]; s.playbackRate.value = r; s.connect(v).connect(g.tr[id].e);
