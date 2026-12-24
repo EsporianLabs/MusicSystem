@@ -1,0 +1,37 @@
+# MusicSystem
+
+De "me gusta" en Spotify a pendrive listo para compactera.
+
+    Spotify -> temas.csv (lista clasificada) -> playlist Download -> MediaHuman -> organizar.py -> Rekordbox -> pendrive
+
+## Pasos para cada fecha
+
+1. Mandarle a Claude capturas de Spotify. Devuelve `listas/FECHA/` con la lista y los scripts.
+2. Abrir youtube.com en Chrome, F12, pestaña Console. Pegar `1-agregar-mis-temas.js`, Enter,
+   y pegar el link de la playlist Download cuando lo pida. Los temas que ya estaban se saltean.
+   Si Chrome no deja pegar, escribir `allow pasting`, Enter, y pegar de nuevo.
+3. Descargar con MediaHuman, como siempre.
+4. Repartir en carpetas (necesita Python 3). Copia, nunca borra:
+
+       python organizar.py "CARPETA_DE_DESCARGAS" listas/2026-12-24/temas.csv "CARPETA_DESTINO"
+
+5. Importar las carpetas en Rekordbox, analizar y ordenar por BPM. Escuchar los que desentonen:
+   la clasificación es por artista y género, no por BPM medido.
+6. Exportar al pendrive (abajo).
+
+Para cambiar un tema de carpeta, editar la columna `carpeta` de `temas.csv`.
+
+## Pendrive
+
+Basado en guías de terceros y foros de Pioneer DJ; no se pudo abrir la documentación oficial.
+
+1. Copiar a la compu lo que haya en el pendrive: formatear borra todo.
+2. Formatear en **FAT32**, con tabla de particiones **MBR**. NTFS no lo lee ninguna compactera, y
+   exFAT falla en las viejas (CDJ-2000, NXS, NXS2, XDJ-RX, RX2).
+3. En Rekordbox, modo **EXPORT** (no PERFORMANCE). Analizar todo antes de exportar.
+4. Clic derecho en la playlist > Exportar playlist > el pendrive. Arrastrar los MP3 con el
+   explorador de archivos no sirve: la compactera no ve playlists, grillas ni cues.
+5. Esperar a que termine y expulsar el pendrive desde Rekordbox. Sacarlo antes puede corromper la base.
+6. La CDJ-3000X lee solo la biblioteca nueva (OneLibrary, antes Device Library Plus); las viejas, la
+   clásica. Conviene dejar las dos en el pendrive.
+7. Llevar dos pendrives, de marcas distintas, y probarlos antes en una compactera.
