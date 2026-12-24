@@ -35,3 +35,19 @@ Basado en guías de terceros y foros de Pioneer DJ; no se pudo abrir la document
 6. La CDJ-3000X lee solo la biblioteca nueva (OneLibrary, antes Device Library Plus); las viejas, la
    clásica. Conviene dejar las dos en el pendrive.
 7. Llevar dos pendrives, de marcas distintas, y probarlos antes en una compactera.
+
+## Remixes
+
+`remix/delectrico.py` arma los sonidos de un remix de Deléctrico (indie dance / melodic techno, 124 BPM)
+y `remix/mesa/` es la mesa de mezcla web: curvas de automatización, EQ, compresor, reverb, eco y sidechain
+por pista. Prueba de concepto: el arreglo está escrito a mano para ese tema.
+
+    pip install demucs librosa pedalboard soundfile scipy numba pyloudnorm
+    python remix/delectrico.py "CANCION.mp3" "CARPETA_SALIDA" 0,-3,-2,2
+    for t in 0 -3 -2 2; do python remix/variantes.py "CANCION.mp3" "CARPETA_SALIDA" $t; done   # sonidos alternativos
+    python remix/variantes.py unir "CARPETA_SALIDA" && python remix/variantes.py compactar "CARPETA_SALIDA"
+    cp remix/mesa/* CARPETA_SALIDA/mesa/ && python -m http.server -d CARPETA_SALIDA/mesa
+
+Necesita `ffmpeg` y `rubberband`. Agregar `ritmo` al final de `delectrico.py` rehace solo la batería.
+El tercer argumento son los tonos a generar, en semitonos (0 = original).
+El audio de la canción no se sube al repo: tiene derechos. Créditos de las muestras en `remix/muestras/CREDITOS.md`.

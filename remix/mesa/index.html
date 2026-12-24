@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mesa Deléctrico</title>
+<meta name="claude:search" content="Mesa de mezcla en el navegador para un remix: línea de tiempo con 16 sonidos por separado con alternativas para elegir, grupos de canales, distorsión, phaser, chorus y trémolo, curvas de automatización con puntos, ecualizador, compresor, reverb, eco y sidechain por pista, cambio de tonalidad y BPM, y exportación a MP3. Fondo oscuro con curvas cian, parecida a un DAW simplificado como Ableton o BandLab.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#141617;--p:#1d2022;--p2:#272b2e;--l:#363c40;--ink:#eef1f1;--s:#a3adb1;--c:#3fd0dc;--n:#ff8b45;--h:52px;--w:236px}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 'Barlow Semi Condensed','Arial Narrow',sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}button,select{min-height:40px;background:var(--p2);border:1px solid var(--l);border-radius:6px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--s)}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid var(--c);outline-offset:1px}
+button[aria-pressed=true]{background:var(--c);color:#0b1213;border-color:var(--c);font-weight:600}
+header{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:10px 16px;background:var(--p)}
+h1{font-size:19px;margin:0;font-weight:600}#play{background:var(--n);border-color:var(--n);color:#1c0e04;font-weight:600;min-width:104px}
+#pos{font-variant-numeric:tabular-nums;min-width:112px;color:var(--s)}#pos b{color:var(--ink);font-weight:600}
+label{display:flex;align-items:center;gap:8px;color:var(--s)}label output{color:var(--ink);min-width:28px;font-variant-numeric:tabular-nums}.sp{flex:1}
+input[type=range]{accent-color:var(--c);height:28px;width:100%}#bpm{width:84px}
+#med{width:60px;height:10px;background:#000;border-radius:5px;overflow:hidden}#med i{display:block;height:100%;width:0;background:var(--c)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;border-block:1px solid var(--l);align-items:center;flex:none}nav span{color:var(--s);flex:none}nav button{flex:none;min-height:36px}
+#mapa{display:flex;flex:none;height:44px;border-bottom:1px solid var(--l)}#mapa div{width:var(--w);flex:none;display:flex;align-items:center;gap:4px;padding:0 8px 0 16px;color:var(--s)}#mapa div button{min-height:32px;width:36px;padding:0}#regla{flex:1;width:0;height:44px;cursor:pointer;display:block;touch-action:none}
+#cuerpo{flex:1 1 0;min-height:120px;overflow-y:auto;display:flex;align-items:flex-start}
+#cab{width:var(--w);flex:none}.t{height:var(--h);display:grid;grid-template-columns:26px 1fr 32px 32px;gap:4px;align-items:center;padding:0 8px 0 5px;border-bottom:1px solid var(--l);border-left:3px solid transparent;cursor:pointer}
+.t.on{background:var(--p2);border-left-color:var(--c)}.t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t button{min-height:32px;padding:0;font-size:14px}.t .m[aria-pressed=true]{background:var(--n);border-color:var(--n)}
+#cab .ab{background:none;border:0;color:var(--s);font-size:16px}#cab .den{padding-left:19px}#cab .gr span{font-weight:600}.car,.mas{border-bottom:1px solid var(--l);border-left:3px solid transparent;background:#0d0f10;color:var(--s);font-size:14px;display:flex;align-items:center;padding:0 8px 0 36px;cursor:pointer}#cab .car.den,#cab .mas.den{padding-left:50px}.car.on{color:var(--ink);border-left-color:var(--c)}.mas button{min-height:30px;font-size:14px;background:none;border:0;color:var(--c);padding:0}
+#lin{flex:1;overflow-x:auto;position:relative}#esp{position:relative}#cv{position:sticky;left:0;display:block;will-change:transform}#cab_{position:absolute;top:0;bottom:0;width:2px;background:var(--n);pointer-events:none;left:0}
+#tip{position:fixed;background:#000;border:1px solid var(--c);border-radius:5px;padding:3px 8px;pointer-events:none;display:none;z-index:5;font-size:14px}
+#det{flex:none;background:var(--p);border-top:1px solid var(--l);padding:10px 16px 12px;display:grid;grid-template-columns:minmax(230px,1fr) 2.3fr;gap:10px 22px;max-height:46%;overflow-y:auto}
+#det h2{font-size:18px;margin:0;font-weight:600}#det p{margin:0;color:var(--s);font-size:15px}#eq{width:100%;height:128px;display:block;background:var(--bg);border-radius:6px;margin-top:8px;touch-action:none;cursor:grab}
+#donde{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:17px;color:var(--s)}#donde[hidden]{display:none}#donde b{color:var(--c);font-weight:600}#donde select{color:var(--ink);min-height:36px}body:not(.puntos) nav{display:none}#mapa{border-top:1px solid var(--l)}.qu{color:var(--n)}.lib{max-height:52vh;overflow-y:auto;margin-bottom:14px}.lib b{display:block;font-weight:500;margin:10px 0 4px}.lib div{display:flex;flex-wrap:wrap;gap:6px}.co{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#son{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}#son:empty{display:none}#son span{color:var(--s)}#son button{min-height:34px;font-size:15px}.k select{min-height:24px;height:24px;padding:0 2px;font-size:13px;max-width:96px}#agr{border-color:var(--c)}#dx{display:block}#dx label{color:var(--ink);min-height:32px}#gn{background:var(--bg);border:1px solid var(--l);border-radius:6px;min-height:38px;padding:0 10px;flex:1}#dx .ch{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin:8px 0 14px}#dx i{color:var(--s);font-style:normal;font-size:14px}
+#pr{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:4px 18px;align-content:start}.k{display:grid;grid-template-columns:1fr auto;font-size:15px}.k label{color:var(--ink)}.k output{font-variant-numeric:tabular-nums;color:var(--s)}.k input{grid-column:1/-1}.k button{min-height:0;border:0;background:none;color:var(--c);padding:0 0 0 6px;font-size:14px}
+#fun{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}#fun button{min-height:36px;font-size:15px}
+#ay{flex:none;padding:7px 16px;background:#0c0d0e;color:var(--s);font-size:15px;min-height:34px}
+dialog{background:var(--p);color:var(--ink);border:1px solid var(--l);border-radius:10px;max-width:560px;max-height:90vh;padding:20px}dialog::backdrop{background:#000a}dialog p{margin:0 0 14px}#db{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}progress{width:100%;accent-color:var(--c)}
+@media(max-width:720px){:root{--w:134px;--h:46px}.t{grid-template-columns:20px 1fr 28px;padding:0 4px 0 2px;font-size:14px}#des,#reh{display:none}.t .s{display:none}.car,.mas{padding-left:22px;font-size:13px;line-height:1.1}#cab .den{padding-left:8px}#cab .car.den,#cab .mas.den{padding-left:28px}#det{grid-template-columns:minmax(0,1fr);max-height:36%}header{padding:8px 12px;gap:6px 10px;flex-wrap:nowrap;overflow-x:auto}header>*{flex:none}h1{display:none}#que{display:none}#med,.sp{display:none}#mapa div{padding-left:8px}#mapa div span{display:none}}
+</style></head><body>
+<header><h1>Mesa Deléctrico</h1><button id="play" disabled>Cargando</button><span id="pos"><b>0:00</b> Entrada</span>
+<label data-h="Velocidad del tema. Al moverlo también sube o baja apenas el tono, como el pitch de una bandeja. 124 es el tempo del remix.">BPM <input id="bpm" type="range" min="116" max="132" step="1"><output id="bpmv"></output></label>
+<label data-h="Cambia la tonalidad de toda la canción: voz, guitarra, bajo y sintes. Más grave suena más oscuro; más agudo, más eufórico.">Tono <select id="tono"></select></label>
+<button id="sc" data-h="Sidechain: el bombo empuja hacia abajo al resto en cada golpe. Apagalo para comparar. La intensidad de cada pista se ajusta abajo, en 'Bombeo'.">Sidechain</button>
+<span id="med" data-h="Volumen de salida."><i></i></span><span class="sp"></span>
+<button id="sum" data-h="Suma un sonido nuevo o recupera uno que quitaste.">Agregar sonido</button><button id="sil" data-h="Corta todo por un momento. Sirve para que el drop pegue más.">Silencios</button><button id="agr" data-h="Junta varios canales para ajustarlos todos a la vez.">Agrupar</button><button id="modo" data-h="El modo simple cambia una parte entera. El modo puntos deja dibujar cada curva a mano."></button><button id="des" data-h="Deshacer (Ctrl+Z)">Deshacer</button><button id="reh" data-h="Rehacer (Ctrl+Shift+Z)">Rehacer</button><button id="cop" data-h="Copia todos tus ajustes como texto, para pegárselos a Claude.">Copiar ajustes</button><button id="exp" data-h="Arma el tema completo con tu mezcla y lo descarga en MP3 a 320 kbps, listo para Rekordbox.">Exportar MP3</button></header>
+<nav id="par"><span>Curva de</span></nav>
+<div id="mapa"><div><button id="zm" aria-label="Alejar">−</button><button id="zp" aria-label="Acercar">+</button><span>Zoom</span></div><canvas id="regla"></canvas></div>
+<div id="cuerpo"><div id="cab"></div><div id="lin"><div id="esp"><canvas id="cv"></canvas><div id="cab_"></div></div></div></div>
+<section id="det"><div id="donde"></div><div><h2 id="nom"></h2><p id="que"></p><canvas id="eq" data-h="Ecualizador: arrastrá los puntos. A la izquierda los graves, a la derecha los agudos. Arriba refuerza, abajo saca."></canvas></div>
+<div><div id="son"></div><div id="pr"></div><div id="fun"></div></div></section>
+<div id="ay"></div><div id="tip"></div>
+<dialog id="dlg"><p id="dt"></p><div id="dx"></div><progress id="dp" max="1" value="0" hidden></progress><div id="db"></div></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script><script src="mezcla.js"></script><script src="motor.js"></script><script src="mesa.js"></script>
+</body></html>
