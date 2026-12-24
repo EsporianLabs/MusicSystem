@@ -7,8 +7,9 @@ De "me gusta" en Spotify a pendrive listo para compactera.
 ## Pasos para cada fecha
 
 1. Mandarle a Claude capturas de Spotify. Devuelve `listas/FECHA/` con la lista y los scripts.
-2. Abrir youtube.com en Chrome, F12, pestaña Console. Pegar `1-agregar-mis-temas.js`, Enter,
-   y pegar el link de la playlist Download cuando lo pida. Los temas que ya estaban se saltean.
+2. Abrir youtube.com en Chrome, F12, pestaña Console, pegar el archivo `.js` que manda Claude y Enter.
+   Los temas seguros van a la playlist Download; lo nuevo va a "Para escuchar", y de ahí se pasa a
+   mano a Download lo que guste. (Los `.local.js` no se suben al repo porque llevan links personales.)
    Si Chrome no deja pegar, escribir `allow pasting`, Enter, y pegar de nuevo.
 3. Descargar con MediaHuman, como siempre.
 4. Repartir en carpetas (necesita Python 3). Copia, nunca borra:
