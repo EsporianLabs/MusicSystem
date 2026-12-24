@@ -51,3 +51,15 @@ por pista. Prueba de concepto: el arreglo está escrito a mano para ese tema.
 Necesita `ffmpeg` y `rubberband`. Agregar `ritmo` al final de `delectrico.py` rehace solo la batería.
 El tercer argumento son los tonos a generar, en semitonos (0 = original).
 El audio de la canción no se sube al repo: tiene derechos. Créditos de las muestras en `remix/muestras/CREDITOS.md`.
+
+### Love Me (JMSN), 125 BPM
+
+Mismo motor y misma mesa. La voz va a 83,33 BPM (+3,5 %, sin cambiar el tono): cada pulso suyo dura un pulso y medio del club.
+
+    pip install onnxruntime librosa pedalboard soundfile scipy numba pyloudnorm
+    python remix/separar_voz.py "CANCION.mp3" "CARPETA"
+    python remix/love_me.py "CARPETA"            # sonidos y mesa
+    python remix/love_me.py "CARPETA" mesa       # solo la mesa, si cambio la mezcla
+    python -m http.server -d CARPETA/mesa
+
+La mezcla de partida esta en `remix/mesa_love_me.js`. No necesita `rubberband` aparte: usa el que trae `ffmpeg`.
