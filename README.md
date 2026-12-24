@@ -17,8 +17,8 @@ De "me gusta" en Spotify a pendrive listo para compactera.
 
 - `ordenador.html`: el programa, un solo archivo sin instalación ni internet. Se genera, no se edita.
 - `app/plantilla.html`: el código. `python app/armar.py` le mete las listas de `listas/*/temas.csv`.
-- La sugerencia sale de esas listas; si el tema no está, del BPM medido: menos de 132 va a After,
-  132 o más a Bien arriba. Decide siempre quien escucha.
+- La sugerencia sale de esas listas; si el tema no está, del BPM medido: menos de 132 va a Set 1,
+  132 o más a Set 2. Decide siempre quien escucha.
 - `organizar.py`: versión anterior, por consola. Reemplazada por el programa.
 
 ## Pendrive

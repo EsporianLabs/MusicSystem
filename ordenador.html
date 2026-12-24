@@ -32,8 +32,9 @@ audio{width:100%;margin:18px 0 8px}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
 th{font-weight:400;font-size:14px;color:var(--dim)}td:nth-child(2){font-variant-numeric:tabular-nums;white-space:nowrap}
 tr[data-i]{cursor:pointer}tr[data-i]:hover{background:var(--panel)}tr.act{background:var(--panel)}
-td button{background:none;border:0;padding:0;text-align:left;overflow-wrap:anywhere}
-.pt{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px}
+td>button{background:none;border:0;padding:0;text-align:left;overflow-wrap:anywhere}
+.mover{display:flex;gap:6px}.mover button{padding:5px 12px;font-size:14px;white-space:nowrap;color:var(--dim)}
+.mover button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--bg);font-weight:600}.mover button.sug{border:1px dashed var(--c);color:var(--txt)}
 details{border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer}
 #nombres input{font:inherit;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;max-width:340px;margin:0 0 8px;display:block}
 #tiempos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:4px 28px;margin-top:26px}
@@ -60,7 +61,7 @@ details{border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer}
  <div id="tiempos"></div>
  <div class="barra"><select id="filtro" aria-label="Qué temas mostrar"></select>
   <div class="otras" style="margin:0"><button id="aceptar">Usar todas las sugerencias</button><button class="main" id="crear">Crear carpetas</button></div></div>
- <div class="scroll"><table><thead><tr><th>Tema</th><th>BPM</th><th>Carpeta</th></tr></thead><tbody id="lista"></tbody></table></div>
+ <div class="scroll"><table><thead><tr><th>Tema</th><th>BPM</th><th>Carpeta (punteado: sugerida)</th></tr></thead><tbody id="lista"></tbody></table></div>
  <details style="margin-top:24px"><summary>Cambiar los nombres de las carpetas</summary><div id="nombres" style="padding-top:12px"></div><button id="mas">Agregar carpeta</button></details>
  <details id="rb"><summary>Pasar a Rekordbox y al pendrive</summary><ol>
   <li>En Rekordbox, arriba a la izquierda, elegí el modo <b>EXPORT</b>.</li>
@@ -75,7 +76,9 @@ const SALIDA='Musica ordenada',MEMORIA='ordenador.json',AUDIO=/\.(mp3|m4a|wav|ai
 const $=id=>document.getElementById(id);
 let raiz,salida,temas=[],act=-1,url,guardando=Promise.resolve();
 const CUATRO=['1 - Tranqui','2 - Medio','3 - Picante','4 - Indie dance'];
-let carpetas=['1 - After (indie dance, melodic, house)','2 - Bien arriba (trance, techno)'];
+const DOS=['1 - After (indie dance, melodic, house)','2 - Bien arriba (trance, techno)'];
+let carpetas=['Set 1','Set 2'];
+let viejas=[]; /* nombres anteriores de carpetas: al crear, se sacan de ahí las copias */
 let mapa=[0,0,1,0]; /* de las 4 energías de las listas a las carpetas de arriba */
 const palabras=t=>new Set(t.normalize('NFKD').replace(/[\u0300-\u036f']/g,'').toLowerCase().match(/[a-z0-9]+/g)||[]);
 const parecido=(a,b)=>{let n=0;for(const x of a)if(b.has(x))n++;return n/(a.size+b.size-n||1)};
@@ -117,13 +120,13 @@ async function recorrer(dir,ruta,prof){for await(const[n,h]of dir.entries()){
 async function abrir(){
  if(!window.showDirectoryPicker){aviso('Este navegador no puede abrir carpetas. Abrí este archivo con Chrome o Edge en la computadora.',1);return}
  try{raiz=await showDirectoryPicker({id:'musica',mode:'readwrite'})}catch(e){if(e.name!=='AbortError')aviso('No se pudo abrir esa carpeta: '+e.message,1);return}
- aviso('');$('estado').textContent='Leyendo la carpeta…';temas=[];
+ aviso('');$('estado').textContent='Leyendo la carpeta…';temas=[];carpetas=['Set 1','Set 2'];viejas=[];mapa=[0,0,1,0];
  try{salida=await raiz.getDirectoryHandle(SALIDA,{create:true});await recorrer(raiz,'',0)}catch(e){aviso('No se pudo leer la carpeta: '+e.message,1);return}
  if(!temas.length){$('estado').textContent='';aviso('No encontré música en esa carpeta. Fijate en MediaHuman en qué carpeta guarda y elegí esa.',1);return}
  temas.sort((a,b)=>a.nombre.localeCompare(b.nombre));
  try{const m=JSON.parse(await(await(await salida.getFileHandle(MEMORIA)).getFile()).text());
   /* avances guardados con la versión de 4 carpetas: se pasan a las 2 nuevas, salvo que les hayas cambiado el nombre */
-  let conv=d=>d;if(m.v===2){carpetas=m.carpetas;mapa=m.mapa}else if(m.carpetas.join()===CUATRO.join())conv=d=>d>=0?mapa[d]:d;else{carpetas=m.carpetas;mapa=[0,1,2,3]}
+  let conv=d=>d;viejas=m.viejas||[];if(m.v===2){if(m.carpetas.join()===DOS.join())viejas.push(...DOS);else carpetas=m.carpetas;mapa=m.mapa}else if(m.carpetas.join()===CUATRO.join()){viejas.push(...CUATRO);conv=d=>d>=0?mapa[d]:d}else{carpetas=m.carpetas;mapa=[0,1,2,3]}
   for(const t of temas){const g=m.temas[t.id];if(g){t.dec=conv(g.dec);t.bpm=g.bpm;t.dur=g.dur;t.roto=g.roto}}}catch(e){if(e.name!=='NotFoundError')aviso('No pude leer lo que habías decidido antes. Empezamos de cero.',1)}
  temas.forEach(t=>{if(t.bpm!==undefined)sugerir(t)});
  $('inicio').hidden=true;$('trabajo').hidden=false;pintarNombres();siguiente(-1);
@@ -142,7 +145,7 @@ function pintarTiempos(){$('tiempos').replaceChildren(...carpetas.map((c,i)=>{co
   if(si.length)linea('span',`Tiempo mezclando. Enteros duran ${horas(seg(si))}.`);
   if(sug.length)linea('span',`Sumando los sugeridos: ${n([...si,...sug])}, ${horas(mezcla([...si,...sug]))}`);return d}))}
 function guardar(){return guardando=guardando.then(async()=>{const o={};for(const t of temas)o[t.id]={dec:t.dec,bpm:t.bpm,dur:t.dur,roto:t.roto};
- await escribir(salida,MEMORIA,JSON.stringify({v:2,carpetas,mapa,temas:o}))}).catch(e=>aviso('No pude guardar el avance: '+e.message,1))}
+ await escribir(salida,MEMORIA,JSON.stringify({v:2,carpetas,viejas,mapa,temas:o}))}).catch(e=>aviso('No pude guardar el avance: '+e.message,1))}
 async function escribir(dir,n,datos){const w=await(await dir.getFileHandle(n,{create:true})).createWritable();try{await w.write(datos);await w.close()}catch(e){await w.abort().catch(()=>{});throw e}}
 
 async function mostrar(i,sonar){act=i;const t=temas[i],a=$('audio');$('deck').hidden=!t;if(!t)return;pintarDeck();
@@ -161,30 +164,37 @@ function siguiente(i,sonar){for(let k=1;k<=temas.length;k++){const j=(i+k+temas.
 function fila(t){const i=temas.indexOf(t),r=document.createElement('tr');r.dataset.i=i;if(i===act)r.className='act';
  const a=r.insertCell(),b=document.createElement('button');b.textContent=t.nombre.replace(AUDIO,'');a.append(b);
  r.insertCell().textContent=t.bpm?Math.round(t.bpm):t.bpm===undefined?'…':'–';const c=r.insertCell();
- const k=t.dec!==undefined?t.dec:t.sug;if(k>=0&&k!=null){const p=document.createElement('span');p.className='pt';p.style.setProperty('--c',color(k));c.append(p)}
- c.append(t.dec===-1?'No la quiero':t.dec!==undefined?carpetas[t.dec]:t.sug!=null?carpetas[t.sug]+' (sugerida)':'Sin decidir');if(t.dec===undefined)c.className='dim';
+ const corto=carpetas.every(x=>x.length<=12),g=document.createElement('div');g.className='mover';
+ [...carpetas.keys(),-1].forEach(k=>{const m=document.createElement('button');m.textContent=k<0?'No':corto?carpetas[k]:k+1;m.title=k<0?'No la quiero':'Pasar a '+carpetas[k];m.setAttribute('aria-label',m.title);
+  m.style.setProperty('--c',k<0?'var(--dim)':color(k));m.setAttribute('aria-pressed',t.dec===k);if(t.dec===undefined&&t.sug===k)m.className='sug';
+  m.onclick=e=>{e.stopPropagation();t.dec=k;guardar();if(i===act)pintarDeck();pintarLista()};g.append(m)});
+ c.append(g);
  r.onclick=()=>{mostrar(i,true);$('deck').scrollIntoView({block:'nearest'})};return r}
 function pintarLista(){const v=$('filtro').value||'todo';
  $('filtro').replaceChildren(...[['todo','Todos los temas'],['pend','Sin decidir'],...carpetas.map((c,i)=>[i,c]),[-1,'No la quiero']].map(([k,n])=>{const o=new Option(`${n} (${temas.filter(t=>pasa(t,String(k))).length})`,k);o.selected=String(k)===v;return o}));
  $('lista').replaceChildren(...temas.filter(t=>pasa(t,v)).map(fila));resumen()}
 const pasa=(t,v)=>v==='todo'||(v==='pend'?t.dec===undefined:String(t.dec)===v);
 function pintarNombres(){$('nombres').replaceChildren(...carpetas.map((c,i)=>{const e=document.createElement('input');e.value=c;e.setAttribute('aria-label','Carpeta '+(i+1));
- e.onchange=()=>{const v=e.value.replace(/[\\/:*?"<>|]/g,'').trim().replace(/\.+$/,'');if(!v||carpetas.some((x,j)=>j!==i&&x.toLowerCase()===v.toLowerCase())){e.value=carpetas[i];return}carpetas[i]=e.value=v;guardar();pintarDeck();pintarLista()};return e}));$('mas').hidden=carpetas.length>8}
+ e.onchange=()=>{const v=e.value.replace(/[\\/:*?"<>|]/g,'').trim().replace(/\.+$/,'');if(!v||carpetas.some((x,j)=>j!==i&&x.toLowerCase()===v.toLowerCase())){e.value=carpetas[i];return}if(!viejas.includes(carpetas[i]))viejas.push(carpetas[i]);viejas=viejas.filter(x=>x!==v);carpetas[i]=e.value=v;guardar();pintarDeck();pintarLista()};return e}));$('mas').hidden=carpetas.length>8}
 
 async function tamano(dir,n){try{return(await(await dir.getFileHandle(n)).getFile()).size}catch(e){if(e.name==='NotFoundError')return null;throw e}}
 async function crear(){
  const van=temas.filter(t=>t.dec!==undefined);if(!van.length){aviso('Todavía no elegiste carpeta para ningún tema.',1);return}
  $('crear').disabled=true;let nuevos=0,ya=0;const fallas=[],usados=new Set(),porCarpeta=carpetas.map(()=>[]);
- try{const dirs=[];for(const c of carpetas)dirs.push(await salida.getDirectoryHandle(c,{create:true}));
+ try{const dirs=[],antes=[];for(const c of carpetas)dirs.push(await salida.getDirectoryHandle(c,{create:true}));
+  for(const c of viejas)if(!carpetas.includes(c))try{antes.push([c,await salida.getDirectoryHandle(c)])}catch(e){if(e.name!=='NotFoundError')throw e}
   for(const[i,t]of van.entries()){aviso(`Copiando ${i+1} de ${van.length}…`);
    try{const f=await t.h.getFile();let n=t.nombre;
     for(let k=2;usados.has(n.toLowerCase());k++)n=t.nombre.replace(/(\.\w+)$/,` (${k})$1`);usados.add(n.toLowerCase());
     if(t.dec>=0){if(await tamano(dirs[t.dec],n)===f.size)ya++;else{await escribir(dirs[t.dec],n,f);nuevos++}porCarpeta[t.dec].push([t,n])}
     /* si cambiaste de idea, saca la copia vieja (el original sigue en su lugar) */
-    for(let d=0;d<dirs.length;d++)if(d!==t.dec&&await tamano(dirs[d],n)===f.size)await dirs[d].removeEntry(n)
+    for(let d=0;d<dirs.length;d++)if(d!==t.dec&&await tamano(dirs[d],n)===f.size)await dirs[d].removeEntry(n);
+    for(const[,d]of antes)if(await tamano(d,n)===f.size)await d.removeEntry(n)
    }catch(e){fallas.push(t.nombre+': '+e.message)}}
   for(const[i,l]of porCarpeta.entries())if(l.length){l.sort((a,b)=>(a[0].bpm||0)-(b[0].bpm||0));
    await escribir(salida,carpetas[i]+'.m3u8','#EXTM3U\r\n'+l.map(([t,n])=>`#EXTINF:${Math.round(t.dur||-1)},${n.replace(AUDIO,'')}\r\n${carpetas[i]}\\${n}\r\n`.replaceAll('\\',/Mac/.test(navigator.platform)?'/':'\\')).join(''))}
+  for(const[c]of antes){try{await salida.removeEntry(c)}catch(e){if(e.name!=='InvalidModificationError')throw e;continue} /* solo si quedó vacía */
+   try{await salida.removeEntry(c+'.m3u8')}catch(e){if(e.name!=='NotFoundError')throw e}}
   await guardar();$('rb').open=true;
   aviso(`Listo. Temas copiados: ${nuevos}${ya?`. Ya estaban: ${ya}`:''}. Están en la carpeta "${SALIDA}", adentro de la que elegiste.`+(fallas.length?`\nNo pude copiar ${fallas.length}:\n${fallas.join('\n')}`:'')+'\nSeguí con los pasos de Rekordbox, al final de esta página.',fallas.length)
  }catch(e){aviso('Se cortó la copia: '+e.message+'\nTus originales están intactos. Probá de nuevo.',1)}
