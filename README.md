@@ -9,7 +9,7 @@ De "me gusta" en Spotify a pendrive listo para compactera.
 1. Escuchar los links y guardar en la playlist Download solo lo que guste.
 2. Descargar con MediaHuman.
 3. Abrir `ordenador.html` con Chrome o Edge y elegir la carpeta de descargas. Escuchar cada tema y
-   tocar a qué carpeta va. "Crear carpetas" copia todo a `Musica ordenada`, con una playlist
+   tocar a qué carpeta va. Muestra cuántos temas y cuánto tiempo hay en cada una. "Crear carpetas" copia todo a `Musica ordenada`, con una playlist
    `.m3u8` por carpeta. Los originales no se tocan.
 4. En Rekordbox, importar las `.m3u8`, analizar y exportar al pendrive (abajo).
 
@@ -17,8 +17,8 @@ De "me gusta" en Spotify a pendrive listo para compactera.
 
 - `ordenador.html`: el programa, un solo archivo sin instalación ni internet. Se genera, no se edita.
 - `app/plantilla.html`: el código. `python app/armar.py` le mete las listas de `listas/*/temas.csv`.
-- La sugerencia sale de esas listas; si el tema no está, del BPM medido: menos de 122 Tranqui,
-  122 a 131 Medio, 132 o más Picante. Decide siempre quien escucha.
+- La sugerencia sale de esas listas; si el tema no está, del BPM medido: menos de 132 va a After,
+  132 o más a Bien arriba. Decide siempre quien escucha.
 - `organizar.py`: versión anterior, por consola. Reemplazada por el programa.
 
 ## Pendrive
