@@ -1,5 +1,5 @@
 // Motor de mezcla. El mismo codigo suena en vivo y exporta, asi lo que se escucha es lo que sale.
-const SR = 44100, BLOQUE = 4;
+const SR = 44100, BLOQUE = 4, MP3 = 1105 / SR, DEMORA = .006;     // el MP3 agrega 25 ms de silencio al principio; el compresor de cada canal demora 6 ms
 // id: [nombre, minimo, maximo, neutro, tipo, ayuda]
 const PARAM = {
   vol: ['Volumen', -40, 9, 0, 'dB', 'Qué tan fuerte suena. Una curva que sube de a poco hace que el sonido entre suave.'],
@@ -9,11 +9,20 @@ const PARAM = {
   medios: ['Medios', -18, 12, 0, 'dB', 'Presencia. Mucho suena a teléfono, poco suena lejano.'],
   agudos: ['Agudos', -18, 12, 0, 'dB', 'Brillo y aire.'],
   comp: ['Compresión', 0, 100, 0, '%', 'Empareja lo fuerte con lo suave. Suena más denso y pegado; de más, suena aplastado.'],
+  dist: ['Distorsión', 0, 100, 0, '%', 'De un calorcito apenas perceptible a pedal roto. El volumen se compensa solo.'],
+  wob: ['Filtro que se mueve', 0, 100, 0, '%', 'Abre y cierra el filtro al ritmo del tema. Es lo que hace hablar a un bajo.'],
+  fas: ['Phaser', 0, 100, 0, '%', 'Barrido de avión que pasa. Da movimiento y un aire psicodélico.'],
+  coro: ['Chorus', 0, 100, 0, '%', 'Duplica el sonido apenas desafinado: queda más ancho y ochentoso.'],
+  trem: ['Trémolo', 0, 100, 0, '%', 'Corta el volumen al ritmo. Al máximo convierte una nota larga en taca-taca.'],
   rev: ['Reverb', 0, 100, 0, '%', 'Espacio: de una pieza chica a una catedral. De más, aleja y ensucia.'],
   eco: ['Eco (delay)', 0, 100, 0, '%', 'Repeticiones que rebotan de un lado al otro al ritmo del tema.'],
   bombeo: ['Bombeo (sidechain)', 0, 100, 0, '%', 'Cuánto se agacha este sonido con cada bombo. En cero no se mueve.'],
   cede: ['Lugar a la voz', 0, 100, 0, '%', 'Cuánto se corre este sonido cuando alguien canta, para que la voz se entienda.'],
 };
+// Moduladores: cuantas vueltas dan por compas
+const VUELTA = [[.125, '8 compases'], [.25, '4 compases'], [.5, '2 compases'], [1, '1 compás'], [2, '1/2'], [4, '1/4'], [6, '1/4 tresillo'], [8, '1/8'], [12, '1/8 tresillo'], [16, '1/16']];
+const VEL = { wob: 4, fas: .25, trem: 8 };
+const FX = { dist: 1, fas: 1, coro: 1, trem: 1 };                                      // se arman recien cuando se usan, para no cargar la compu
 const LOG = new Set(['filtro', 'limpia']);
 const db = x => 10 ** (x / 20);
 
@@ -35,16 +44,33 @@ function irReverb(ctx, seg = 3.6) {
   return ir;
 }
 
-function grafo(ctx, INFO, ids, salida, crudo) {
+// Un canal puede ser una pista del tema o uno agregado a mano, que toma prestado el sonido de otra ("de")
+const fte = (E, id) => E.p[id].de ?? id, idsDe = (INFO, E) => [...INFO.orden.filter(i => !E.q.includes(i)), ...E.ex];
+
+function grafo(ctx, INFO, salida, crudo) {
   const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
   const F = (tipo, f, q = .707) => { const b = ctx.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; return b; };
   const linea = (...n) => (n.reduce((a, b) => (a.connect(b), b)), n);
+  const forma = fn => { const u = ctx.createBuffer(1, SR, SR), d = u.getChannelData(0); for (let i = 0; i < SR; i++) d[i] = fn(2 * Math.PI * i / SR); return u; };
+  const ondas = { wob: forma(x => -(1 + Math.cos(x)) / 2), fas: forma(x => -Math.cos(x)), coro: forma(Math.sin), trem: forma(x => Math.tanh(3.5 * Math.sin(x)) / Math.tanh(3.5)) };
+  const cd = new Float32Array(8193); for (let i = 0; i < 8193; i++) cd[i] = Math.tanh((i / 4096 - 1) * 8);
+  const fabrica = {
+    dist() { const a = G(.03), w = ctx.createWaveShaper(), z = G(4); w.curve = cd; w.oversample = '2x'; linea(a, w, z); return { in: a, out: z, a, z }; },
+    fas(mod) { const a = G(), d = G(), w = G(0), z = G(), m = G(1900), et = [...Array(6)].map(() => F('allpass', 900, .6)); a.connect(d).connect(z); linea(a, ...et, w, z); mod.connect(m); for (const x of et) m.connect(x.detune); return { in: a, out: z, d, w }; },
+    coro(mod) { const a = G(), d = G(), w = G(0), z = G(), me = ctx.createChannelMerger(2); a.connect(d).connect(z); me.connect(w).connect(z); [[.013, .0028], [.019, -.0034]].forEach(([t, k], i) => { const l = ctx.createDelay(.1), m = G(k); l.delayTime.value = t; mod.connect(m).connect(l.delayTime); a.connect(l); l.connect(me, 0, i); }); return { in: a, out: z, d, w }; },
+    trem(mod) { const a = G(), m = G(0); mod.connect(m).connect(a.gain); return { in: a, out: a, a, m }; },
+    wob(mod) { const m = G(0); mod.connect(m); return { m }; } };
+  // Enchufa los efectos en uso entre la entrada y el ecualizador, siempre en el mismo orden
+  function enchufar(T, k) {
+    const mod = G(); T.fx[k] = { mod, ...fabrica[k](mod) }; if (k === 'wob') { T.fx.wob.m.connect(T.lp.detune); T.fx.wob.m.connect(T.lp2.detune); return; }
+    T.e.disconnect(); let u = T.e; for (const q in FX) if (T.fx[q]) { T.fx[q].out.disconnect(); u.connect(T.fx[q].in); u = T.fx[q].out; } u.connect(T.hp);
+  }
   function canal(destino) {
     const e = G(), hp = F('highpass', 20, 0), lp = F('lowpass', 20000, 0), lp2 = F('lowpass', 20000, 1.5), gr = F('lowshelf', 130), me = F('peaking', 1300, .8), ag = F('highshelf', 6000), ce = F('peaking', 2200, .6),
       co = ctx.createDynamicsCompressor(), po = G(), vo = G(), du = G(), mu = G();
     co.knee.value = 8; co.attack.value = .008; co.release.value = .14; co.threshold.value = 0; co.ratio.value = 1;
     linea(e, hp, lp, lp2, gr, me, ag, ce, co, po, vo, du, mu, destino);
-    return { e, hp, lp, lp2, gr, me, ag, ce, co, po, vo, du, mu, ult: {} };
+    return { e, hp, lp, lp2, gr, me, ag, ce, co, po, vo, du, mu, ult: {}, fx: {}, lfo: {}, destino };
   }
   const fin = G(), master = canal(fin), bus = master.e, r = { ctx, tr: { master }, fin };
   if (crudo) fin.connect(salida); else {
@@ -55,80 +81,109 @@ function grafo(ctx, INFO, ids, salida, crudo) {
     linea(fin, G(.95), pega, G(.5), sat, G(.87), salida);
   }
   const revIn = G(), con = ctx.createConvolver(); con.normalize = false; con.buffer = irReverb(ctx); r.revOut = G(.9);
-  linea(revIn, F('highpass', 260), con, r.revOut, bus);
+  r.cola = [G(), G()]; linea(revIn, F('highpass', 260), con, r.cola[0], r.revOut, bus);
   const ecoIn = G(), a = ctx.createDelay(2), b = ctx.createDelay(2), fb = G(.42), mezcla = ctx.createChannelMerger(2); r.del = [a, b];
-  linea(ecoIn, F('highpass', 350), F('lowpass', 5000), a, b, fb, a); a.connect(mezcla, 0, 0); b.connect(mezcla, 0, 1); r.ecoOut = G(.8); linea(mezcla, r.ecoOut, bus);
-  for (const id of ids) { const t = r.tr[id] = canal(bus); t.rev = G(0); t.eco = G(0); t.mu.connect(t.rev).connect(revIn); t.mu.connect(t.eco).connect(ecoIn); }
+  linea(ecoIn, F('highpass', 350), F('lowpass', 5000), a, b, fb, a); a.connect(mezcla, 0, 0); b.connect(mezcla, 0, 1); r.ecoOut = G(.8); linea(mezcla, r.cola[1], r.ecoOut, bus);
+  const recta = ctx.createDelay(.1); recta.delayTime.value = DEMORA; recta.connect(bus);     // el compresor del grupo demora 6 ms: lo suelto espera lo mismo
+  const alta = id => { const t = r.tr[id] = canal(id[0] === 'g' && +id.slice(1) ? bus : recta); t.rev = G(0); t.eco = G(0); t.mu.connect(t.rev).connect(revIn); t.mu.connect(t.eco).connect(ecoIn); return t; };
+  const mandar = (t, d) => { if (t.destino !== d) { t.mu.disconnect(t.destino); t.mu.connect(d); t.destino = d; } };
+  r.enchufar = enchufar; r.ondas = ondas; r.firma = '';
+  r.agrupar = (gr, ids) => {                                                                   // cada grupo es un canal mas, entre los suyos y el master
+    const f = JSON.stringify([ids, gr.map(x => [x.id, x.ids])]); if (f === r.firma) return; r.firma = f;
+    for (const i of [...ids, ...gr.map(x => x.id)]) if (!r.tr[i]) alta(i);
+    for (const id of ids) { const x = gr.find(q => q.ids.includes(id)); mandar(r.tr[id], x ? r.tr[x.id].e : recta); }
+    for (const id in r.tr) if (id !== 'master' && !ids.includes(id) && !gr.some(x => x.id === id)) { const t = r.tr[id]; t.mu.disconnect(); for (const k in t.lfo) try { t.lfo[k].s.stop(); } catch { } delete r.tr[id]; }
+  };
   return r;
 }
 
 // Escribe en el grafo los valores de todas las curvas en el instante t (compas b)
 function aplicar(g, E, INFO, t, b, ya) {
-  const solo = Object.values(E.p).some(x => x.s), tau = ya ? .001 : .012;
+  g.agrupar(E.gr, idsDe(INFO, E)); const de = {}; for (const x of E.gr) for (const i of x.ids) de[i] = x.id;
+  const solo = Object.values(E.p).some(x => x.s), rv = E.bpm / 240, tau = ya ? .001 : .012;
   const canta = +(INFO.vozenv[Math.max(0, Math.min(INFO.vozenv.length - 1, Math.floor(b * 16)))] || 0) / 9;
-  const ganancias = { ...INFO.gan.ritmo, ...INFO.gan['t' + E.tono] };
+  // Silencios: en ese tramo solo suena lo que esta en "deja". Se reabre 40 ms antes para no comerse el golpe que sigue
+  const C = E.cortes.find(x => b >= x.a && b < x.b - .02), mudo = +(!!C && !C.deja.length);
+  if (g.mudo !== mudo) { g.mudo = mudo; for (const x of g.cola) x.gain.setTargetAtTime(1 - mudo, t, mudo ? .06 : .02); }
   const set = (T, k, par, v) => { const u = T.ult[k]; if (u === undefined || Math.abs(u - v) > Math.abs(u) * .002 + 1e-5) { par.setTargetAtTime(v, t, tau); T.ult[k] = v; } };
   for (const id in g.tr) {
     const T = g.tr[id], p = E.p[id], v = k => valor(p.c[k], b, LOG.has(k));
-    if (id !== 'master') set(T, 'e', T.e.gain, db(ganancias[id]));
+    for (const k of ['dist', 'wob', 'fas', 'coro', 'trem']) {
+      if (!T.fx[k]) { if (!p.c[k].some(q => q[1] > 0)) continue; g.enchufar(T, k); }
+      const a = v(k) / 100, X = T.fx[k], s_ = (n, par, x) => set(T, k + n, par, x);
+      if (k === 'dist') { const d = .25 * 120 ** a; s_(1, X.a.gain, d / 8); s_(2, X.z.gain, .13 / Math.tanh(d * .13)); continue; }
+      if (k === 'wob') s_(1, X.m.gain, 5400 * a); else if (k === 'trem') { s_(1, X.a.gain, 1 - a / 2); s_(2, X.m.gain, a / 2); } else if (k === 'fas') { s_(1, X.d.gain, 1 - a / 2); s_(2, X.w.gain, a / 2); } else { s_(1, X.d.gain, 1 - .3 * a); s_(2, X.w.gain, .75 * a); }
+      const hz = k === 'coro' ? .6 : p.r[k] * rv, L = T.lfo[k];                          // el modulador arranca en fase con el compas
+      if (ya || !L || L.hz !== hz) { if (L) try { L.s.stop(t); } catch { } const s = g.ctx.createBufferSource(); s.buffer = g.ondas[k]; s.loop = true; s.playbackRate.value = hz; s.connect(X.mod); s.start(t, ((b / rv * hz) % 1 + 1) % 1); T.lfo[k] = { s, hz }; }
+    }
     const f = v('filtro'), c = v('comp') / 100, umbral = c ? -8 - 28 * c : 0, razon = 1 + 5 * c, vol = v('vol');
-    set(T, 'hp', T.hp.frequency, v('limpia')); set(T, 'lp', T.lp.frequency, f); set(T, 'lp2', T.lp2.frequency, f);
+    set(T, 'hp', T.hp.frequency, C && id === 'master' ? 20 : v('limpia')); set(T, 'lp', T.lp.frequency, f); set(T, 'lp2', T.lp2.frequency, f);
     set(T, 'gr', T.gr.gain, v('graves')); set(T, 'me', T.me.gain, v('medios')); set(T, 'ag', T.ag.gain, v('agudos'));
     set(T, 'co', T.co.threshold, umbral); set(T, 'ra', T.co.ratio, razon);
     set(T, 'po', T.po.gain, db(umbral * (1 - 1 / razon) * .32));                       // el navegador sube solo al comprimir: se compensa
     set(T, 'vo', T.vo.gain, vol <= -39.9 ? 0 : db(vol));
-    set(T, 'mu', T.mu.gain, id === 'master' ? 1 : (p.m || (solo && !p.s)) ? 0 : 1);
+    const es = E.gr.some(x => x.id === id), queda = C && !es && id !== 'master' && C.deja.includes(fte(E, id));
+    set(T, 'mu', T.mu.gain, id === 'master' ? 1 : (C && !es && !queda) || p.m || (solo && !p.s && !E.p[de[id]]?.s && !es) ? 0 : 1);
     if (id !== 'master') { set(T, 'ce', T.ce.gain, id === 'voz' ? 0 : -10 * canta * v('cede') / 100);
-      set(T, 'rev', T.rev.gain, (v('rev') / 100) ** 1.5 * 1.3); set(T, 'eco', T.eco.gain, (v('eco') / 100) ** 1.5); }
+      const P = E.p[de[id]], vg = P ? valor(P.c.vol, b) : 0, q = P?.m || vg <= -39.9 ? 0 : db(vg);    // si el grupo baja, su reverb y su eco tambien
+      set(T, 'rev', T.rev.gain, (v('rev') / 100) ** 1.5 * 1.3 * q); set(T, 'eco', T.eco.gain, Math.max((v('eco') / 100) ** 1.5, queda && C.eco ? .5 : 0) * q); }
   }
   const d = 3 * 60 / E.bpm / 4; if (g.dl !== d) { g.dl = d; for (const x of g.del) x.delayTime.setValueAtTime(d, t); }
 }
 
 // El bombo agacha a los demas: baja en 3 ms y vuelve antes del golpe siguiente
 function bombear(g, E, t, b, r) {
-  if (!E.sc) return;
+  if (!E.sc) return; t += DEMORA - .004;
   const baja = (par, k) => { par.setTargetAtTime(1 - k, t + .004, .0025); par.setTargetAtTime(1, t + .055 / r, .085 / r); };
   for (const id in g.tr) if (id !== 'master') { const k = valor(E.p[id].c.bombeo, b) / 100; if (k > .01) baja(g.tr[id].du.gain, k); }
   baja(g.revOut.gain, .5); baja(g.ecoOut.gain, .4);
 }
 
 const cache = new Map(), archivos = new Map();
-function archivo(gr, n) {                                                               // cada archivo trae 16 compases
-  const key = `audio/${gr}-${String(n).padStart(2, '0')}.mp3`; if (!archivos.has(key)) { const p = fetch(key).then(r => { if (!r.ok) throw Error('No se pudo bajar el audio (' + r.status + ')'); return r.arrayBuffer(); }); p.catch(() => archivos.delete(key)); archivos.set(key, p); while (archivos.size > 6) archivos.delete(archivos.keys().next().value); }
-  return archivos.get(key);
+const alt = (INFO, E, id) => INFO.variantes[fte(E, id)]?.[E.p[id].v], porTono = (x, t) => x && !Array.isArray(x) && typeof x === 'object' ? x[t] : x;
+const elegida = (INFO, E, id) => alt(INFO, E, id) ? E.p[id].v : 'orig';
+const ganancia = (INFO, E, id) => { const x = alt(INFO, E, id); return x ? porTono(x.gan, E.tono) : INFO.gan.ritmo[fte(E, id)] ?? INFO.gan['t' + E.tono][fte(E, id)]; };
+function recordar(m, key, hacer, tope) {                                                // guarda lo ultimo usado y olvida lo mas viejo
+  if (m.has(key)) { const v = m.get(key); m.delete(key); m.set(key, v); return v; }
+  const pr = hacer(); pr.catch(() => m.delete(key)); m.set(key, pr); while (m.size > tope) m.delete(m.keys().next().value); return pr;
 }
-function traer(INFO, tono, k) {                                                         // baja y decodifica un bloque de 4 compases
-  const uno = gr => { const key = gr + '_' + k; if (cache.has(key)) { const v = cache.get(key); cache.delete(key); cache.set(key, v); return v; }
-    const pr = (async () => { const buf = await archivo(gr, k >> 2), dec = new OfflineAudioContext(2, 1, SR), o = {};
-      await Promise.all(Object.entries(INFO.bloques[gr][k]).map(async ([id, [a, n]]) => { o[id] = await dec.decodeAudioData(buf.slice(a, a + n)); })); return o; })();
-    pr.catch(() => cache.delete(key)); cache.set(key, pr); while (cache.size > 10) cache.delete(cache.keys().next().value); return pr; };
-  return Promise.all([uno('ritmo'), uno('t' + tono)]).then(([a, b]) => ({ ...a, ...b }));
+let CARPETA = 'audio/';
+const bajar = ruta => recordar(archivos, ruta, () => fetch(CARPETA + ruta).then(r => { if (!r.ok) throw Error('No se pudo bajar el audio (' + r.status + ')'); return r.arrayBuffer(); }), 26);
+let deco; function decodificar(ruta, [a, n]) { deco ??= new OfflineAudioContext(2, 1, SR); return recordar(cache, ruta + a, () => bajar(ruta).then(b => deco.decodeAudioData(b.slice(a, a + n))), 90); }
+async function traer(INFO, E, k, solo) {                                                // baja y decodifica un bloque de 4 compases (o un solo sonido del bloque)
+  const o = {}, n2 = String(k >> 2).padStart(2, '0');
+  await Promise.all((solo ? [solo] : idsDe(INFO, E)).map(async id => {
+    const f = fte(E, id), x = alt(INFO, E, id), gr = INFO.gan.ritmo[f] !== undefined ? 'ritmo' : 't' + E.tono, q = x ? porTono(x.idx, E.tono)[k] : INFO.bloques[gr][k][f]; if (!q) return;
+    o[id] = await decodificar(x ? `x-${f}-${E.p[id].v}${Array.isArray(x.idx) ? '' : '_' + E.tono}.mp3` : `${gr}-${n2}.mp3`, q); }));
+  return o;
 }
 
 // Pone a sonar un bloque. bar0/t0: que compas suena en que instante. Los bloques se funden 10 ms entre si.
-function sonar(g, INFO, bufs, k, t0, bar0, r) {
+function sonar(g, INFO, E, bufs, k, t0, bar0, r) {
   const BAR = 240 / INFO.bpm, X = .005, out = [], ini = (k * BLOQUE - bar0) * BAR / r + t0, fin = ini + BLOQUE * BAR / r;
   for (const id in bufs) {
+    if (!g.tr[id]) continue;
+    const V = db(ganancia(INFO, E, id));
     const s = g.ctx.createBufferSource(), v = g.ctx.createGain(); s.buffer = bufs[id]; s.playbackRate.value = r; s.connect(v).connect(g.tr[id].e);
-    let t = ini - X, off = INFO.margen - X * r; if (t < t0) { off += (t0 - t) * r; t = t0; }
+    let t = ini - X, off = INFO.margen + MP3 - X * r; if (t < t0) { off += (t0 - t) * r; t = t0; }
     if (g.ctx.currentTime > t) { off += (g.ctx.currentTime - t) * r; t = g.ctx.currentTime; }
     if (t >= fin) continue;
-    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + 2 * X); v.gain.setValueAtTime(1, Math.max(t + 2 * X, fin - X)); v.gain.linearRampToValueAtTime(0, Math.max(t + 2 * X, fin - X) + 2 * X);
-    s.start(t, off); s.stop(fin + X); out.push(s); s.onended = () => { s.disconnect(); v.disconnect(); };
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(V, t + 2 * X); v.gain.setValueAtTime(V, Math.max(t + 2 * X, fin - X)); v.gain.linearRampToValueAtTime(0, Math.max(t + 2 * X, fin - X) + 2 * X);
+    s.start(t, off); s.stop(fin + X); s.pid = id; s.sal = v; out.push(s); s.onended = () => { s.disconnect(); v.disconnect(); };
   }
   return out;
 }
 
 // Exporta compases [a, b) con la mezcla E. Va por tramos para no llenar la memoria.
 async function exportar(INFO, E, a, b, avance = () => { }, crudo = false) {
-  const BAR = 240 / INFO.bpm, r = E.bpm / INFO.bpm, S = BAR / r, TR = 16, PRE = 4, ids = INFO.orden, F = .01, nf = Math.round(F * SR);
+  const BAR = 240 / INFO.bpm, r = E.bpm / INFO.bpm, S = BAR / r, TR = 16, PRE = 4, F = .01, nf = Math.round(F * SR);
   const total = Math.round((b - a) * S * SR), L = new Float32Array(total), R = new Float32Array(total);
   for (let x = a; x < b; x += TR) {
-    const p = Math.max(0, x - PRE), y = Math.min(b, x + TR), ctx = new OfflineAudioContext(2, Math.ceil(((y - p) * S + F) * SR), SR), g = grafo(ctx, INFO, ids, ctx.destination, crudo);
+    const p = Math.max(0, x - PRE), y = Math.min(b, x + TR), ctx = new OfflineAudioContext(2, Math.ceil(((y - p) * S + F) * SR), SR), g = grafo(ctx, INFO, ctx.destination, crudo);
     aplicar(g, E, INFO, 0, p, true);
     for (let t = .02; t < (y - p) * S + F; t += .02) aplicar(g, E, INFO, t, p + t / S);
     for (const q of INFO.golpes) if (q / 4 >= p && q / 4 < y + .02) bombear(g, E, (q / 4 - p) * S, q / 4, r);
-    for (let k = Math.floor(p / BLOQUE); k * BLOQUE < Math.min(y + .1, INFO.compases); k++) sonar(g, INFO, await traer(INFO, E.tono, k), k, 0, p, r);
+    for (let k = Math.floor(p / BLOQUE); k * BLOQUE < Math.min(y + .1, INFO.compases); k++) sonar(g, INFO, E, await traer(INFO, E, k), k, 0, p, r);
     const o = await ctx.startRendering(), o0 = Math.round((x - p) * S * SR), d0 = Math.round((x - a) * S * SR), n = Math.min(Math.round((y - x) * S * SR) + nf, total - d0);
     [L, R].forEach((D, c) => { const s = o.getChannelData(c); for (let i = 0; i < n && o0 + i < s.length; i++) { const w = x === a || i >= nf ? 1 : i / nf; D[d0 + i] = D[d0 + i] * (1 - w) + s[o0 + i] * w; } });
     avance((y - a) / (b - a)); await new Promise(z => setTimeout(z));

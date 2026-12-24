@@ -1,5 +1,6 @@
 // Mezcla de partida. Cada numero suelto es un valor fijo; cada lista es una curva [compas, valor, compas, valor...]
 const NOMBRES = {
+  golpes: ['Golpes', 'Los siete golpes que anuncian el drop, y el boom.'], stab: ['Acordes cortos', 'Golpes de acorde a contratiempo.'], lead: ['Lead', 'Melodía principal de sinte. No suena cuando canta la voz.'], coro: ['Coro', 'Voces sintéticas largas, de fondo.'], sub: ['Sub grave', 'Una nota muy grave y sostenida, más para sentir que para oír.'],
   kick: ['Kick', 'El bombo. Es el que manda: el resto se acomoda a él.'], bajo: ['Rolling bass', "El 'taca-taca' en los graves: semicorcheas de sierra con el filtro que se cierra rápido."],
   palmas: ['Palmas', 'Marcan el segundo y cuarto golpe.'], platillos: ['Platillos', 'Hi-hats y ride. El abierto cae justo entre bombo y bombo.'],
   percus: ['Percusión', 'Tablas, toms, shaker y cencerro. Acá está el groove.'], loop: ['Loop house', 'Loops de batería reales, sin su bombo, para que no suene a máquina.'],
@@ -9,6 +10,7 @@ const NOMBRES = {
   colchon: ['Colchón', 'Acordes largos y oscuros que dan profundidad.'], piano: ['Piano', 'Apenas presente, solo en los breaks.'],
   redoble: ['Redoble', 'Se acelera antes de cada drop.'], efectos: ['Efectos', 'Barridos, platillos al revés e impactos: avisan que viene algo.'], master: ['Master', 'El tema entero. Lo que toques acá afecta a todo.'] };
 const MEZCLA = {
+  golpes: { vol: 5, rev: 38, eco: 12 }, stab: { limpia: 180, rev: 35, eco: 35, bombeo: 55, cede: 50 }, lead: { limpia: 150, rev: 30, eco: 30, bombeo: 50, cede: 60 }, coro: { limpia: 200, rev: 45, bombeo: 60, cede: 50 }, sub: { bombeo: 85 },
   kick: { comp: 15, graves: 1.5, agudos: 1, limpia: [0, 90, 7.9, 30, 8, 20] },
   bajo: { vol: [16, -16, 24, -3, 32, -1, 72, 0, 104, -4, 136, 1, 168, -1, 178, -24], filtro: [16, 220, 32, 1400, 56, 2200, 71.9, 2200, 72, 3000, 88, 5000, 104, 5000, 104.1, 700, 112, 700, 136, 4500, 160, 9000, 168, 2500, 178, 220], comp: 30, bombeo: 85 },
   palmas: { vol: [16, -18, 24, -2, 32, 0, 168, 0, 176, -16], rev: 24 },
@@ -26,8 +28,18 @@ const MEZCLA = {
   redoble: { rev: 26, limpia: [64, 120, 71.9, 500, 128, 120, 135.9, 600] },
   efectos: { rev: 30 },
   master: { vol: [0, -2, 32, -1.5, 55.95, -1.5, 56, -11, 64, -10, 71.75, -7, 72, .5, 104, .5, 104.1, -1.5, 111.95, -1.5, 112, -11, 128, -10, 135.75, -6.5, 136, 1, 168, 1, 176, -1], limpia: [56, 20, 64, 30, 71.9, 280, 72, 20, 112, 20, 128, 30, 135.9, 320, 136, 20], comp: 0 } };
-function estadoInicial(orden) {
-  const p = {};
-  for (const id of [...orden, 'master']) { const c = {}; for (const k in PARAM) { const v = MEZCLA[id][k] ?? PARAM[k][3]; c[k] = Array.isArray(v) ? v.reduce((a, x, i) => (i % 2 ? a[a.length - 1].push(x) : a.push([x]), a), []) : [[0, v]]; } p[id] = { c, m: false, s: false }; }
-  return { v: 1, bpm: 124, tono: 0, sc: true, p };
+// Sonido con el que arranca cada pista, si no es el original
+const ARRANCA = { percus: 'techno' };
+const ORIG = { kick: 'Club', bajo: 'Taca-taca', palmas: 'Club', percus: 'Tablas', platillos: 'Club', loop: 'House', guitarra_dist: 'Pedal cortado', arpegio: 'Metálico', sinte: 'Metálico', colchon: 'Oscuro' };
+const GRUPOS = [['Batería', ['kick', 'palmas', 'platillos', 'percus', 'loop', 'golpes', 'redoble']], ['Guitarras', ['guitarra', 'guitarra_dist']], ['Voces', ['voz', 'cortes']], ['Sintes', ['arpegio', 'sinte', 'colchon', 'piano']]];
+const neutro = (m = {}) => { const c = {}; for (const k in PARAM) { const v = m[k] ?? PARAM[k][3]; c[k] = Array.isArray(v) ? v.reduce((a, x, i) => (i % 2 ? a[a.length - 1].push(x) : a.push([x]), a), []) : [[0, v]]; } return { c, m: false, s: false, r: { ...VEL } }; };
+// Antes del primer drop: silencio, y despues la guitarra sola con eco y los golpes
+const CORTES = [{ a: 69.5, b: 70, deja: [] }, { a: 70, b: 72, deja: ['guitarra', 'golpes', 'efectos'], eco: true }];
+const estadoInicial = orden => completar({ v: 1, bpm: 124, tono: 0, sc: true, p: { master: neutro(MEZCLA.master) } }, orden);
+// q: pistas quitadas. ex: canales agregados. Una mezcla guardada con una version anterior sigue sirviendo: se le agrega lo que no tenia
+function completar(E, orden) {
+  E.q ??= ['percus']; E.ex ??= []; E.cortes ??= JSON.parse(JSON.stringify(CORTES)); E.gr ??= [];
+  for (const id of orden) E.p[id] ??= neutro(MEZCLA[id]); for (const x of E.gr) E.p[x.id] ??= neutro();
+  for (const id in E.p) { const p = E.p[id]; for (const k in PARAM) p.c[k] ??= [[0, PARAM[k][3]]]; p.r = { ...VEL, ...p.r }; p.v ??= ARRANCA[id] ?? 'orig'; }
+  return E;
 }

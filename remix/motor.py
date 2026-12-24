@@ -82,9 +82,9 @@ def bombo():
 
 
 def palmas():
-    n = int(.4 * SR); t = np.arange(n) / SR; e = np.zeros(n)
-    for d in (0, .011, .023): e += np.where(t >= d, np.exp(-(t - d) / .006), 0) * .6
-    e += np.where(t >= .03, np.exp(-(t - .03) / .085), 0)
+    """El golpe fuerte va al principio: los rebotes tipicos de la palma se juntan en 8 ms para que caiga justo con el bombo."""
+    n = int(.4 * SR); t = np.arange(n) / SR; e = np.exp(-t / .07) * .75
+    for d, g in ((0, 1), (.004, .7), (.008, .5)): e += np.where(t >= d, np.exp(-(t - d) / .005), 0) * g
     x = rng.standard_normal((2, n)) * .35 + rng.standard_normal(n)
     return corte(corte(x, 850, 'high', 2), 7500, 'low', 2) * e
 
@@ -98,7 +98,28 @@ def platillo(largo, dec, base=1.0):
 
 def shaker():
     n = int(.09 * SR); t = np.arange(n) / SR
-    return corte(corte(rng.standard_normal((2, n)), 5000, 'high', 2), 12000, 'low', 2) * np.sin(np.pi * np.minimum(t / .07, 1)) ** 2
+    return corte(corte(rng.standard_normal((2, n)), 5000, 'high', 2), 12000, 'low', 2) * np.minimum(t / .003, 1) * np.exp(-t / .022) * env(n, .001, 9, 1, .02)
+
+
+def cuadrar(x, paso, hp=2000, ven=(.035, .06)):
+    """Lleva cada golpe de un loop a su semicorchea exacta: mide cuanto se corre cada uno y mueve esa rebanada."""
+    y = corte(x.mean(0), hp, 'high', 4); p = np.concatenate([[0], np.cumsum(y ** 2)]); N_ = x.shape[1]
+    i = np.arange(N_); des = np.sqrt((p[np.minimum(i + 132, N_)] - p[i]) / 132); ant = np.sqrt((p[i] - p[np.maximum(i - 530, 0)]) / 530)
+    nov = np.maximum(des - 1.5 * ant, 0); um = .1 * np.percentile(nov, 99.9); K = int(round(N_ / paso)); dev = np.full(K, np.nan)
+    for k in range(K):
+        a, b = max(0, int(k * paso - ven[0] * SR)), min(N_, int(k * paso + ven[1] * SR)); j = a + int(np.argmax(nov[a:b]))
+        if nov[j] > um: dev[k] = j - k * paso
+    dev = np.where(np.isnan(dev), np.nanmedian(dev), dev); out = np.zeros_like(x); f = 88
+    for k in range(K):
+        ini, sig = k * paso + dev[k], ((k + 1) * paso + dev[k + 1] if k + 1 < K else N_); a = max(0, int(round(ini)) - f); n = int(min(round(sig) - f - a, round(paso)) + f)
+        z = x[:, a:a + n].copy(); n = z.shape[1]; z[:, :f] *= np.linspace(0, 1, f); z[:, -3 * f:] *= np.linspace(1, 0, 3 * f); d = int(round(k * paso)) - f + max(0, f - int(round(ini)))
+        q = max(0, -d); m = min(n - q, N_ - max(d, 0)); out[:, max(d, 0):max(d, 0) + m] += z[:, q:q + m]
+    return out
+
+
+def domar(x, techo=.3):
+    """Redondea los picos de palmas y platillos para que no pinchen mas que el bombo."""
+    return techo * np.tanh(x / techo)
 
 
 def fm(f, n, razon=3.51, indice=4.0, dec=.09):

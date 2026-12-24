@@ -45,7 +45,10 @@ por pista. Prueba de concepto: el arreglo está escrito a mano para ese tema.
 
     pip install demucs librosa pedalboard soundfile scipy numba pyloudnorm
     python remix/delectrico.py "CANCION.mp3" "CARPETA_SALIDA" 0,-3,-2,2
+    for t in 0 -3 -2 2; do python remix/variantes.py "CANCION.mp3" "CARPETA_SALIDA" $t; done   # sonidos alternativos
+    python remix/variantes.py unir "CARPETA_SALIDA" && python remix/variantes.py compactar "CARPETA_SALIDA"
     cp remix/mesa/* CARPETA_SALIDA/mesa/ && python -m http.server -d CARPETA_SALIDA/mesa
 
-Necesita `ffmpeg` y `rubberband`. El último argumento son los tonos a generar, en semitonos (0 = original).
+Necesita `ffmpeg` y `rubberband`. Agregar `ritmo` al final de `delectrico.py` rehace solo la batería.
+El tercer argumento son los tonos a generar, en semitonos (0 = original).
 El audio de la canción no se sube al repo: tiene derechos. Créditos de las muestras en `remix/muestras/CREDITOS.md`.
