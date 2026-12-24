@@ -1,24 +1,29 @@
-"""Remix de Delectrico: indie dance / melodic techno, 122 BPM, para sunset o sunrise.
+"""Remix de Delectrico v2: indie dance / melodic techno a 124 BPM.
 
-    python remix/delectrico.py "CANCION.mp3" "CARPETA_SALIDA"
+    python remix/delectrico.py "CANCION.mp3" "CARPETA" [tonos]
 
-Separa la cancion (la primera vez), arma el remix y exporta WAV, MP3 y pistas sueltas."""
-import subprocess, sys, os
+Arma cada sonido por separado y SIN mezclar (seco, sin reverb ni sidechain). La mezcla se hace en la
+mesa (remix/mesa/index.html). "tonos" es una lista de semitonos, por ejemplo: 0,-3,-2,2"""
+import subprocess, sys, os, json
 from pathlib import Path
-import numpy as np, soundfile as sf
 from concurrent.futures import ThreadPoolExecutor
-from pedalboard import Compressor, HighpassFilter, HighShelfFilter, PeakFilter, LowpassFilter, Chorus, Distortion
+import numpy as np, soundfile as sf
+from pedalboard import Compressor, HighpassFilter, HighShelfFilter, PeakFilter, LowpassFilter, LowShelfFilter
 sys.path.insert(0, str(Path(__file__).parent))
 from motor import *
 
-BPM_ORIG, FASE, BPM = 117.0, 0.244, 122.0     # medidos sobre el MP3: tempo y segundo del primer tiempo
-COMPAS = 240 / BPM; B = COMPAS * SR; ST = B / 16
-BARS = 192; N = int((BARS + 3) * B)
+BPM_ORIG, FASE, BPM = 117.0, 0.244, 124.0     # medidos sobre el MP3: tempo y segundo del primer tiempo
+B = 240 / BPM * SR; ST = B / 16
+BARS = 184; N = int((BARS + 3) * B)
 AFIN = 5                                      # la grabacion esta 5 cents arriba de La 440
-
+AQUI = Path(__file__).parent
 cancion, salida = Path(sys.argv[1]), Path(sys.argv[2]); salida.mkdir(parents=True, exist_ok=True)
+TONOS = [int(x) for x in (sys.argv[3] if len(sys.argv) > 3 else '0').split(',')]
+assert TONOS[0] == 0
+TR = 0
+nota = lambda m, c=0: hz(m + TR, AFIN + c)
 
-# ---------- 1. separar y estirar la original ----------
+# ---------- la cancion original, separada y a tempo ----------
 def separar(modelo):
     d = salida / 'separado' / modelo
     if not list(d.glob('*/vocals.wav')):
@@ -26,239 +31,259 @@ def separar(modelo):
                        check=True, env={**os.environ, 'HF_HUB_DISABLE_XET': '1'})
     return next(d.glob('*/vocals.wav')).parent
 
-def cargar(ruta):
-    """Cambia el tempo sin cambiar el tono. Usa el programa rubberband directo: la version que trae
-    pedalboard se va corriendo mas de 1 ms por segundo y la cancion termina fuera de ritmo."""
-    listo = salida / f'estirado_{ruta.stem}_{BPM:g}_{FASE}.wav'
+def cargar(ruta, tono=0):
+    """Cambia tempo y tono con el programa rubberband (el que trae pedalboard se corre con el tiempo)."""
+    listo = salida / f'estirado_{ruta.stem}_{BPM:g}_{tono}.wav'
     if not listo.exists():
         x, sr = sf.read(ruta, always_2d=True); assert sr == SR
-        tmp = salida / f'tmp_{ruta.stem}.wav'
+        tmp = salida / f'tmp_{ruta.stem}_{tono}.wav'
         sf.write(tmp, x[int(FASE * SR) - 2205:], SR, subtype='FLOAT')   # 50 ms de margen antes del primer tiempo
-        subprocess.run(['rubberband', '-q', '-3', '--tempo', f'{BPM_ORIG}:{BPM}', str(tmp), str(listo)], check=True); tmp.unlink()
+        subprocess.run(['rubberband', '-q', '-3', '-F', '--tempo', f'{BPM_ORIG}:{BPM}', '--pitch', str(tono), str(tmp), str(listo)], check=True, stderr=subprocess.DEVNULL); tmp.unlink()
     return sf.read(listo, always_2d=True)[0].T
-
 MARGEN = 2205 * BPM_ORIG / BPM
-d_voz, d_gtr = separar('htdemucs_ft'), separar('htdemucs_6s')
-with ThreadPoolExecutor(3) as ex: voz, bat, gtr = ex.map(cargar, (d_voz / 'vocals.wav', d_voz / 'drums.wav', d_gtr / 'guitar.wav'))
 
-pistas = {}
-def pista(k): return pistas.setdefault(k, np.zeros((2, N)))
+P = {}
+def pista(k): return P.setdefault(k, np.zeros((2, N)))
 def poner(k, x, bar, paso=0, g=1.0):
     x = np.atleast_2d(x); i = int(round(bar * B + paso * ST)); n = min(x.shape[1], N - i)
     if n > 0 and i >= 0: pista(k)[:, i:i + n] += x[:, :n] * g
 def pegar(k, fuente, desde, compases, en, g=1.0, antes=0.0, fin=0.0):
-    """Copia compases de la original. 'antes' suma tiempos previos (la voz arranca antes del uno)."""
     a = int(MARGEN + (desde - antes / 4) * B); n = int((compases + antes / 4 - fin / 4) * B)
     x = fuente[:, a:a + n].copy(); f = 400
     x[:, :f] *= np.linspace(0, 1, f); x[:, -f:] *= np.linspace(1, 0, f)
     poner(k, x, en - antes / 4, g=g)
-def curva(*puntos):
-    """Automatizacion: puntos (compas, valor) unidos con rectas."""
-    b, v = zip(*puntos); return np.interp(np.arange(N) / B, b, v)
-def expo(*p): return 2 ** curva(*[(b, np.log2(v)) for b, v in p])
 
-# ---------- 2. armonia ----------
-# LUZ es el riff original; ESTR, el estribillo original; OSC, la version oscura para las explosiones.
+# ---------- mapa del tema ----------
+SECC = [('Entrada', 0), ('Groove', 16), ('Verso', 32), ('Estribillo', 48), ('Break', 56), ('Sube', 64), ('Drop 1', 72), ('Drop 1 con voz', 88),
+        ('Percusión', 104), ('Puente', 112), ('Sube', 128), ('Drop 2', 136), ('Drop 2 con voz', 144), ('Final', 160), ('Salida', 168)]
 LUZ, ESTR, OSC = ['D', 'F', 'C', 'G'], ['D', 'F', 'G', 'D'], ['Dm', 'C', 'Bb', 'F']
-ACORDE = {'D': [50, 57, 62, 64, 69], 'Dm': [50, 57, 60, 65, 69], 'F': [53, 57, 60, 64 + 3, 69],
-          'C': [48, 55, 62, 64, 67], 'G': [55, 59, 62, 67, 69], 'Bb': [46, 53, 62, 65, 69]}
-BAJO = {'D': 38, 'Dm': 38, 'F': 41, 'C': 36, 'G': 43, 'Bb': 34}
-arm = ['Dm'] * 32 + LUZ * 4 + ESTR * 2 + LUZ * 4 + ESTR * 2 + OSC * 4 + LUZ * 4 + ['Dm'] * 8
-arm += ['Bb', 'F', 'Dm', 'G'] * 2 + OSC * 4 + OSC * 2 + ESTR * 4 + LUZ * 2 + ['Dm'] * 16
+arm = ['Dm'] * 32 + LUZ * 4 + ESTR * 2 + LUZ * 2 + ESTR * 2 + LUZ * 4 + ESTR * 2 + LUZ * 2 + ['Dm'] * 8 \
+    + ['Bb', 'F', 'Dm', 'G'] * 2 + OSC * 4 + LUZ * 2 + ESTR * 4 + LUZ * 2 + ['Dm'] * 16
 assert len(arm) == BARS, len(arm)
+ACORDE = {'D': [50, 57, 62, 64, 69], 'Dm': [50, 57, 60, 65, 69], 'F': [53, 57, 60, 67, 69], 'C': [48, 55, 62, 64, 67],
+          'G': [55, 59, 62, 67, 69], 'Bb': [46, 53, 62, 65, 69]}
+BAJO = {'D': 38, 'Dm': 38, 'F': 41, 'C': 36, 'G': 43, 'Bb': 34}
+KICK = [b for b in range(BARS) if b < 56 or 72 <= b < 112 or 136 <= b]
+DROP = [b for b in KICK if 72 <= b < 104 or 136 <= b < 168]
+CORTA = {15, 31, 47, 55, 87, 103, 111, 143, 159, 167}              # el ultimo golpe se saca para dar aire al cambio
+golpes = [b * 4 + q for b in KICK for q in range(4) if not (b in CORTA and q == 3)]
 
-# ---------- 3. bateria ----------
-KICK = [b for b in range(BARS) if b < 56 or 80 <= b < 120 or 144 <= b]
-DROP = [b for b in KICK if 80 <= b < 112 or 144 <= b < 176]
-k_, cl, ch, oh, sh, rm, ride = bombo(), palmas(), platillo(.06, .018), platillo(.28, .085), shaker(), rim(), platillo(.5, .16, .8)
-t1, t2, t3 = tom(50), tom(45), tom(57, .08)
-for b in KICK:
-    corte_fin = b in (31, 47, 55, 95, 111, 151, 167)               # silencio corto antes de cada cambio
-    for q in range(4):
-        if not (corte_fin and q == 3): poner('bombo', k_, b, q * 4)
-    if b >= 8 and b < 184:
-        for q in (1, 3): poner('palmas', cl, b, q * 4, .9 + .1 * (q == 3))
-    if b >= 4:
-        for q in range(4): poner('platillos', oh, b, q * 4 + 2, .8 if b in DROP else .55)
-    if b >= 12 and b < 188:
-        for s in range(16): poner('platillos', ch, b, s + (.16 if s % 2 else 0), (.5, .22, .0, .3)[s % 4] * (.8 + .4 * rng.random()))
-        for s in range(16): poner('percu', sh, b, s + (.16 if s % 2 else 0), (.18, .1, .3, .14)[s % 4])
-    if b in DROP and (b >= 96):
-        for q in range(4): poner('platillos', ride, b, q * 4, .45); poner('platillos', ride, b, q * 4 + 2, .25)
-    for s, x, g in ((3, t1, .5), (6, t3, .3), (11, t2, .5), (14, t1, .35)): poner('percu', x, b, s, g * (1 if b >= 16 else .7))
-    for s in (5, 10, 13): poner('percu', rm, b, s + .1, .13)
-    if corte_fin or b % 16 == 15:
-        for j, s in enumerate((12, 13, 14, 15)): poner('percu', (t3, t1, t1, t2)[j], b, s, .7)
-for ini, fin in ((72, 80), (136, 144)):                            # redoble que se acelera
-    for b in range(ini, fin):
-        r = (b - ini) / (fin - ini); paso = 4 if r < .5 else 2 if r < .75 else 1
-        for s in np.arange(0, 16 if b < fin - 1 else 12, paso): poner('redoble', cl, b, s, .15 + .6 * r + .02 * s / 16)
+# ---------- 1. ritmo (no depende del tono) ----------
+def muestra(f):
+    x, sr = sf.read(AQUI / 'muestras' / f'{f}.wav', always_2d=True); x = x.T
+    x = np.stack([resample_poly(c, SR, sr) for c in x]) if sr != SR else x
+    return x / np.abs(x).max()
 
-# ---------- 4. bajo ----------
-def nota_bajo(m, pasos, brillo, acento=1.0):
-    n = int(pasos * ST); f = hz(m, AFIN); t = np.arange(n) / SR
-    x = .6 * saw(f, n) + .4 * saw(f * 1.006, n, .3) + .35 * np.sign(np.sin(2 * np.pi * f * t))
-    x = filtro(x, 90 + brillo * acento * np.exp(-t / .07), 1.6)[0]
-    return np.tanh(1.6 * (x * .7 + .9 * np.sin(2 * np.pi * f * t))) * env(n, .003, .25, .6, .02)
-cb = {}
-def bajo(m, p, br, b, s, g=1.0):
-    if (m, p, br) not in cb: cb[m, p, br] = nota_bajo(m, p, br)
-    poner('bajo', cb[m, p, br], b, s, g)
-for b in KICK:
-    r = BAJO[arm[b]]
-    if 8 <= b < 16 and b % 2 == 0:
-        for s, l in ((6, 2), (10, 1), (11, 3)): bajo(r, l, 500, b, s, .7)
-    elif b in DROP:                                                # drop: semicorcheas que galopan entre bombos
-        for s, d, g in ((2, 0, 1), (3, 0, .75), (6, 0, 1), (7, 12, .7), (10, 0, 1), (11, 0, .75), (14, 12, .9), (15, 0, .8)):
-            bajo(r + d, 1, 1500 if b < 144 else 2100, b, s, g)
-    elif 16 <= b < 184:                                            # groove indie dance, con aire
-        for s, d, l, g in ((2, 0, 1, 1), (3, 0, 1, .8), (6, 0, 2, 1), (10, 0, 1, .9), (11, 12, 1, .7), (13, 0, 1, .8), (14, 0 if b % 4 < 3 else -2, 2, 1)):
-            bajo(r + d, l, 850, b, s, g)
+def loop(f, bpm):
+    t1, t2 = salida / f'{f}.wav', salida / f'{f}_{BPM:g}.wav'
+    if not t2.exists():
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(AQUI / 'muestras' / f'{f}.mp3'), '-ar', str(SR), str(t1)], check=True)
+        subprocess.run(['rubberband', '-q', '-3', '--tempo', f'{bpm}:{BPM}', str(t1), str(t2)], check=True, stderr=subprocess.DEVNULL)
+    x = corte(sf.read(t2, always_2d=True)[0].T, 420, 'high', 6)[:, :int(4 * B)]    # sin bombo: solo lo de arriba
+    return x / np.abs(x).max()
 
-# ---------- 5. sintetizadores ----------
-def acorde_en(k, b, largo, n_ac, atq, sol, voces=5, des=13, oct_=0):
-    n = int((largo + .35) * B); x = sum(supersaw(hz(m + oct_, AFIN), n, voces, des) for m in ACORDE[n_ac])
-    poner(k, x * env(n, atq, 9, 1, sol), b)
-for b in range(32, 176):
-    acorde_en('colchon', b, 1, arm[b], .25, .6)
-for b in DROP:                                                     # golpes de acorde del drop
-    n = int(2.2 * ST); x = sum(supersaw(hz(m + 12, AFIN), n, 5, 16) for m in ACORDE[arm[b]][1:])
-    x = filtro(x * env(n, .003, .16, .25, .05), 600 + 5200 * np.exp(-np.arange(n) / SR / .09), .9)
-    for s, g in ((0, .8), (3, 1), (6, .9), (10, 1), (13, .7)): poner('golpes', x, b, s, g)
-
-# el arpegio hereda las notas del riff (Sol La Re Mi): encaja sobre todos los acordes
-ARP = [69, 74, 69, 76, 67, 69, 74, 67, 69, 76, 67, 74, 69, 67, 74, 72]
-ca = {}
-for b in range(24, 180):
-    for s in range(16):
-        m = ARP[(s + 5 * (b % 2)) % 16] + (12 if (b in DROP and s % 8 == 3) else 0)
-        if m not in ca:
-            n = int(3 * ST); t = np.arange(n) / SR
-            ca[m] = filtro(supersaw(hz(m, AFIN), n, 3, 9, .6) * env(n, .002, .11, .0, .05), 500 + 4500 * np.exp(-t / .05), 1.2)
-        poner('arpegio', ca[m], b, s, (.9, .55, .7, .6)[s % 4])
-
-# melodia principal, una frase de 8 compases: (compas, paso, largo, nota)
-MEL_OSC = [(0,0,6,69),(0,6,2,67),(0,8,4,69),(0,12,2,72),(0,14,2,74),(1,0,6,74),(1,6,2,72),(1,8,8,67),
-           (2,0,6,65),(2,6,2,67),(2,8,4,69),(2,12,4,74),(3,0,8,72),(3,8,4,69),(3,12,4,67),
-           (4,0,6,69),(4,6,2,67),(4,8,4,69),(4,12,2,72),(4,14,2,74),(5,0,6,76),(5,6,2,74),(5,8,8,72),
-           (6,0,6,74),(6,6,2,76),(6,8,8,77),(7,0,6,76),(7,6,2,74),(7,8,4,72),(7,12,4,74)]
-MEL_LUZ = [(0,0,8,69),(0,8,8,74),(1,0,12,72),(1,12,4,74),(2,0,8,76),(2,8,4,74),(2,12,4,72),(3,0,12,74),(3,12,4,71),
-           (4,0,8,69),(4,8,8,74),(5,0,12,77),(5,12,4,76),(6,0,8,76),(6,8,4,74),(6,12,4,72),(7,0,16,74)]
-def melodia(k, frase, en, oct_=0, g=1.0, hasta=8):
-    for c, s, l, m in frase:
-        if c >= hasta: continue
-        n = int((l + .8) * ST); t = np.arange(n) / SR
-        v = 1 + .0022 * np.sin(2 * np.pi * 5.2 * t) * np.clip((t - .25) / .3, 0, 1)    # vibrato que entra tarde
-        x = supersaw(hz(m + oct_, AFIN), n, 5, 11, .8)
-        x += .5 * np.sin(2 * np.pi * np.cumsum(hz(m + oct_, AFIN) * v) / SR)
-        poner(k, x * env(n, .012, .5, .7, .09), en + c, s, g)
-for e in (80, 88): melodia('melodia', MEL_OSC, e)
-for e in (96, 104): melodia('melodia', MEL_LUZ, e, g=.8)
-for e in (144,): melodia('melodia', MEL_OSC, e); melodia('melodia', MEL_OSC, e, 12, .45)
-melodia('melodia', MEL_LUZ, 168); melodia('melodia', MEL_LUZ, 168, 12, .5)
-melodia('melodia', MEL_OSC, 128, g=.3)                             # anticipo lejano en el puente
-
-# piano suave de los breaks
-def piano(m, l):
-    n = int(l * ST); t = np.arange(n) / SR; f = hz(m, AFIN)
-    x = sum(np.sin(2 * np.pi * f * h * (1 + .0004 * h * h) ** .5 * t) * np.exp(-t * (1.1 + .75 * h)) / h ** 1.5 for h in range(1, 9))
-    return np.stack([x, np.roll(x, 12)]) * env(n, .004, 9, 1, .15)
-for b in list(range(64, 80)) + list(range(120, 136)):
-    A = ACORDE[arm[b]]
-    for s, m, g in ((0, A[0], .8), (0, A[2] + 12, .7), (6, A[4], .5), (10, A[3] + 12, .55), (14, A[1] + 12, .4)): poner('piano', piano(m, 14), b, s, g)
-
-# ---------- 6. la original: guitarra y voz ----------
-for b in range(16, 32, 4): pegar('guitarra', gtr, 4, 4, b)         # riff limpio, entra filtrado
-pegar('guitarra', gtr, 4, 24, 32)
-for b in (56, 60, 64, 68): pegar('guitarra', gtr, 4 if b % 8 == 0 else 8, 4 if b % 8 == 0 else 3, b)
-for b in (60, 68): pegar('guitarra', gtr, 7, 1, b + 3)
-pegar('guitarra', gtr, 39, 8, 72, fin=1)
-for b in (96, 100, 104, 108): pegar('guitarra', gtr, 4, 4, b)
-pegar('guitarra', gtr, 59, 16, 152)
-for b in (168, 172, 176, 180): pegar('guitarra', gtr, 4, 4, b)
-
-pegar('voz', voz, 4, 24, 32, antes=0)                              # verso, verso y estribillo
-pegar('voz', voz, 30, 8, 64)                                       # break: voz con guitarra y piano
-pegar('voz', voz, 39, 8, 72, antes=1, fin=1)
-pegar('voz', voz, 51, 8, 120, antes=.5)                            # puente
-pegar('voz', voz, 74, 8, 128)
-for i, b in enumerate((136, 138, 140)): pegar('voz', voz, 80, 2, b, g=1)
-pegar('voz', voz, 59, 16, 152, antes=1)
-for b in (142, 142.25, 142.5, 142.75): pegar('voz', voz, 80.25, .25, b, g=.9)   # se corta y repite antes de explotar
-for i in range(6): pegar('voz', voz, 80.25, .125, 143 + i * .125, g=.85)
-for b in list(range(82, 96, 4)) + list(range(98, 112, 4)) + [114, 118, 146, 150, 170, 174]:       # ecos de la voz en los drops
-    pegar('cortes', voz, 80.25, .5, b + .25); pegar('cortes', voz, 81.5, .5, b + 1.5)
-
-pegar('banda', bat, 59, 16, 152); pegar('banda', bat, 59, 8, 168)   # la bateria real, de fondo
-
-# ---------- 7. efectos de transicion ----------
-def subida(b, largo, g=1.0):
-    n = int(largo * B); r = np.linspace(0, 1, n)
-    x = filtro(rng.standard_normal((2, n)), 250 * 2 ** (5.2 * r), 2.5, pasos=1); x = filtro(x, 150 * 2 ** (4.5 * r), .8, 'high', 1)
-    poner('fx', x * r ** 2 * g, b - largo)
-def impacto(b, g=1.0):
-    n = int(3 * B); t = np.arange(n) / SR
-    x = filtro(rng.standard_normal((2, n)), 200 + 9000 * np.exp(-t / .5), .7) * np.exp(-t / .9) * .7
-    x += np.sin(2 * np.pi * np.cumsum(38 + 50 * np.exp(-t / .09)) / SR) * np.exp(-t / .5) * .8
-    poner('fx', x * env(n, .002, 9, 1, .3), b, g=g)
-for b, l, g in ((16, 4, .35), (32, 4, .4), (48, 4, .4), (80, 8, 1), (96, 4, .5), (144, 8, 1.1), (152, 2, .4), (168, 4, .5)): subida(b, l, g)
-for b, g in ((16, .35), (32, .5), (56, .8), (80, 1), (96, .7), (112, .6), (144, 1.1), (152, .6), (168, .9), (176, .6)): impacto(b, g)
-
-# ---------- 8. automatizacion, efectos y mezcla ----------
-P = pistas
-P['guitarra'] = fx(P['guitarra'], HighpassFilter(150), Compressor(-22, 2.2, 15, 150), PeakFilter(2800, 1.5, .8))
-P['guitarra'] = filtro(P['guitarra'], expo((16, 350), (31, 2600), (32, 5000), (48, 14000), (56, 3500), (64, 9000), (72, 2500), (79, 15000), (96, 16000), (176, 14000), (184, 300)), .9)
-P['voz'] = fx(P['voz'], HighpassFilter(110), HighpassFilter(110), Compressor(-24, 3, 4, 90), PeakFilter(320, -2, 1), PeakFilter(3500, 1.5, .9), HighShelfFilter(9000, 1.5))
-P['banda'] = fx(P['banda'], HighpassFilter(1800), HighpassFilter(1800), Compressor(-26, 3, 5, 80))
-P['cortes'] = fx(P['cortes'], HighpassFilter(400), LowpassFilter(5000))
-P['colchon'] = filtro(P['colchon'], expo((32, 500), (48, 1100), (56, 500), (72, 1300), (79.8, 9000), (80, 3400), (111.9, 3500), (112, 900), (120, 600), (136, 1500), (143.8, 10000), (144, 4200), (176, 1500)), .8)
-P['colchon'] = corte(P['colchon'], 170, 'high', 2)
-P['arpegio'] = filtro(P['arpegio'], expo((24, 400), (48, 1600), (56, 700), (72, 900), (79.8, 9000), (80, 6000), (111.9, 8000), (112, 1800), (120, 500), (136, 1500), (143.8, 11000), (144, 7000), (176, 5000), (180, 500)), 1.1)
-P['melodia'] = corte(filtro(P['melodia'], expo((80, 3500), (95, 7500), (112, 7500), (128, 900), (136, 1200), (144, 7000), (176, 10000)), 1.0), 220, 'high', 2)
-P['golpes'] = corte(P['golpes'], 260, 'high', 2)
-P['bajo'] = fx(filtro(P['bajo'], expo((0, 250), (16, 500), (32, 1400), (80, 2600), (144, 3600), (176, 1200), (184, 300)), .8), Compressor(-18, 3, 8, 80))
-
-VOL = dict(bombo=-15.5, bajo=-17.5, palmas=-21.5, platillos=-23, percu=-25.5, redoble=-26, colchon=-23, golpes=-20.5, arpegio=-24,
-           melodia=-17.5, piano=-24, guitarra=-19.5, voz=-16, cortes=-23, fx=-23, banda=-25)
-with ThreadPoolExecutor(4) as ex: P.update(zip(P, ex.map(lambda k: nivelar(P[k], VOL[k]), P)))
-P['colchon'] *= 10 ** (curva((32, -4), (56, 0), (72, 1), (80, -1), (112, -1), (120, 2), (143, 3), (144, 0), (176, 0)) / 20)
-P['guitarra'] *= 10 ** (curva((16, 0), (55.9, -2), (56, 1), (79, 1), (96, 0), (176, 0)) / 20)
-P['voz'] *= 10 ** (curva((32, 0), (64, 1), (120, 0), (152, -.5)) / 20)
-
-# contraste: los breaks bajan para que el drop explote; el arranque guarda aire
-aire = 10 ** (curva((0, -2.5), (32, -2.5), (55.95, -2), (56, -10), (64, -8.5), (72, -8), (79.7, -4.5), (80, 0), (111.95, 0), (112, -2.5),
-                    (119.95, -2.5), (120, -9.5), (136, -8), (143.7, -4), (144, .5), (175.95, .5), (176, -2), (192, -3)) / 20)
-for k in P: P[k] *= aire
-
-# espacio: salas y ecos por separado, para poder agacharlos con el bombo
-sala = P['palmas'] * .35 + P['percu'] * .3 + P['guitarra'] * .22 + P['voz'] * .16
-grande = P['voz'] * curva((32, .12), (56, .3), (80, .1), (119, .3), (143.9, .55), (144, .1)) + P['melodia'] * .3 + P['colchon'] * .3 + P['arpegio'] * .3 \
-    + P['piano'] * .5 + P['cortes'] * .8 + P['redoble'] * .3 + P['guitarra'] * curva((32, .05), (55.9, .05), (56, .3), (79, .3), (80, .08))
-P['espacio'] = reverb(sala, 1.1) + reverb(corte(grande, 250, 'high', 2), 4.2, pre=.035)
-P['ecos'] = eco(P['voz'] * curva((32, .16), (56, .3), (80, .12), (120, .32), (144, .1)) + P['melodia'] * .28 + P['arpegio'] * .4 + P['cortes'] * .6, 3 * ST / SR)
-
-# el bombo "agacha" al resto: ese bombeo es lo que hace bailar
-def bombeo(prof):
-    e = np.ones(N); n = int(4 * ST); t = np.arange(n) / n
-    f = 1 - prof * (1 - np.clip(t / .72, 0, 1) ** 1.6)
+def ritmo():
+    k_, cl, ch, oh, sh, rm = bombo(), palmas(), platillo(.06, .018), platillo(.28, .09), shaker(), rim()
+    ride, t1, t2, t3 = platillo(.5, .16, .8), tom(50), tom(45), tom(57, .08)
+    T = {k: muestra(k) for k in ('tabla_ghe1', 'tabla_ghe4', 'tabla_na', 'tabla_na_s', 'tabla_tun1', 'tabla_ke1', 'tabla_te1', 'tabla_re', 'drum_cymbal_open',
+                                 'drum_splash_hard', 'ambi_swoosh', 'ambi_dark_woosh', 'misc_cineboom', 'drum_cowbell', 'elec_wood')}
+    for g in golpes: poner('kick', k_, 0, g * 4)
+    sw = lambda s: s + (.18 if s % 2 else 0)                        # swing: las pares llegan apenas tarde
+    hum = lambda: .82 + .36 * rng.random()                          # ningun golpe suena igual a otro
+    # patrones de tabla de 2 compases: (paso, golpe, fuerza, paneo)
+    TAB = [(0,'tabla_ghe1',.55,0),(3,'tabla_na',.8,.3),(6,'tabla_te1',.6,-.3),(7,'tabla_ke1',.5,-.3),(10,'tabla_na',.7,.3),(11,'tabla_ghe4',.6,0),(14,'tabla_na_s',.8,.3),
+           (16,'tabla_ghe1',.4,0),(18,'tabla_te1',.5,-.3),(19,'tabla_na',.8,.3),(22,'tabla_tun1',.45,.1),(25,'tabla_ke1',.5,-.3),(26,'tabla_na',.7,.3),(27,'tabla_re',.5,-.3),(29,'tabla_te1',.6,-.3),(30,'tabla_ghe4',.7,0),(31,'tabla_na',.6,.3)]
+    pan = lambda x, p: np.stack([x[0] * (1 - max(p, 0)), x[-1] * (1 + min(p, 0))])
     for b in KICK:
-        for q in range(4):
-            if q == 3 and b in (31, 47, 55, 95, 111, 151, 167): continue
-            i = int(round(b * B + q * 4 * ST)); e[i:i + n] = np.minimum(e[i:i + n], f[:max(0, min(n, N - i))])
-    return oaconvolve(e, np.hanning(265) / np.hanning(265).sum(), mode='same')
-for k, p in dict(bajo=.9, colchon=.75, golpes=.55, arpegio=.55, melodia=.4, guitarra=.4, voz=.12, cortes=.4, banda=.3, espacio=.6, ecos=.55, piano=.3, fx=.3).items(): P[k] *= bombeo(p)
-hueco = np.ones(N)                                                  # medio segundo de vacio antes de cada explosion
-for b in (80, 144): hueco[int((b - .25) * B):int(b * B)] = 0
-hueco = oaconvolve(hueco, np.hanning(881) / np.hanning(881).sum(), mode='same')
-for k in P:
-    if k not in ('voz', 'ecos', 'espacio'): P[k] *= hueco
+        d = b in DROP; perc = 104 <= b < 112
+        if 16 <= b < 176:
+            for q in (1, 3): poner('palmas', cl, b, q * 4 + .06, .95)
+            if b % 4 == 3: poner('palmas', cl, b, 15.1, .35)
+        if b >= 8:
+            for q in range(4): poner('platillos', oh, b, q * 4 + 2, 1 if d else .75)
+        for s in range(16): poner('platillos', ch, b, sw(s), (.42, .2, .0, .34)[s % 4] * hum())
+        if d and b not in range(72, 80):
+            for q in range(8): poner('platillos', ride, b, q * 2, .42 if q % 2 == 0 else .25)
+        for s in range(16): poner('percus', sh, b, sw(s), (.13, .1, .3, .16)[s % 4] * hum())
+        for s, k, g, p in TAB:
+            if s // 16 == b % 2 and (b >= 16 or s % 4 == 3): poner('percus', pan(T[k], p), b, sw(s % 16), g * hum() * (1.3 if perc else 1))
+        for s, x, g in ((3, t1, .4), (6, t3, .28), (11, t2, .42), (14, t1, .3)): poner('percus', x, b, s, g * hum())
+        for s in (5, 10, 13): poner('percus', rm, b, sw(s), .16 * hum())
+        if d or perc:
+            for s in (2, 5, 8, 11, 14): poner('percus', pan(T['drum_cowbell'], -.5), b, sw(s), .16 * hum())
+        if b in CORTA or b % 8 == 7:                                # relleno al final de cada frase
+            for j, s in enumerate((10, 12, 13, 14, 15)): poner('percus', (t3, t3, t1, t1, t2)[j], b, s, .55 + .08 * j)
+            for s in (12.67, 13.33, 14, 14.67, 15.33): poner('percus', T['tabla_te1'], b, s, .5)
+    LA, LB = loop('123bpm_hse_drm_id_002_1170', 123), loop('125bpm_hse_drm_id_002_0808', 125)
+    for b in range(24, 172, 4):
+        if b in range(56, 72) or b in range(112, 136): continue
+        poner('loop', LB if b in DROP else LA, b)
+    for ini, fin in ((64, 72), (128, 136)):                         # redoble que se acelera
+        for b in range(ini, fin):
+            r = (b - ini) / (fin - ini); paso = 4 if r < .5 else 2 if r < .75 else 1
+            for s in np.arange(0, 16 if b < fin - 1 else 12, paso): poner('redoble', cl, b, s, .12 + .7 * (r + s / 16 / 8) ** 1.3)
+    # transiciones: algo avisa siempre antes de que entre un sonido
+    def subida(b, largo, g):
+        n = int(largo * B); r = np.linspace(0, 1, n)
+        x = filtro(rng.standard_normal((2, n)), 250 * 2 ** (5.2 * r), 2.2, pasos=1)
+        poner('efectos', filtro(x, 150 * 2 ** (4.5 * r), .8, 'high', 1) * r ** 2.2 * g, b - largo)
+        f = 220 * 2 ** (2 * r ** 1.5); tono = np.sin(2 * np.pi * np.cumsum(f) / SR) * r ** 3 * .22 * g
+        if largo >= 8: poner('efectos', tono, b - largo)
+    def reves(b, k, g):                                             # platillo al reves: aspira hacia el golpe
+        x = T[k][:, ::-1] * np.linspace(0, 1, T[k].shape[1]) ** 1.5; poner('efectos', x * g, b - x.shape[1] / B)
+    def impacto(b, g):
+        n = int(3 * B); t = np.arange(n) / SR
+        x = filtro(rng.standard_normal((2, n)), 200 + 9000 * np.exp(-t / .5), .7) * np.exp(-t / .9) * .6
+        x += np.sin(2 * np.pi * np.cumsum(36 + 60 * np.exp(-t / .09)) / SR) * np.exp(-t / .55) * .8
+        poner('efectos', x * env(n, .002, 9, 1, .3), b, g=g)
+        poner('efectos', T['drum_splash_hard'], b, g=g * .5)
+    def bajada(b, g):                                               # ruido que cae despues del golpe
+        n = int(4 * B); r = np.linspace(0, 1, n)
+        poner('efectos', filtro(rng.standard_normal((2, n)), 9000 * 2 ** (-5 * r), 1.8, pasos=1) * (1 - r) ** 2 * g, b)
+    for b, l, g in ((8, 4, .2), (16, 8, .3), (24, 4, .25), (32, 8, .35), (48, 4, .4), (56, 2, .3), (72, 8, 1), (88, 4, .5), (104, 4, .4), (112, 4, .4), (136, 8, 1.1), (144, 4, .5), (160, 4, .6), (168, 4, .3)): subida(b, l, g)
+    for b in range(8, BARS, 8): reves(b, 'drum_cymbal_open' if b % 16 == 0 else 'drum_splash_hard', .5 if b % 16 == 0 else .3)
+    for b, g in ((16, .3), (32, .5), (56, .8), (72, 1.1), (88, .7), (104, .6), (112, .8), (136, 1.2), (144, .7), (160, .9), (168, .6)): impacto(b, g); bajada(b, g * .3)
+    for b in (12, 28, 44, 60, 84, 100, 120, 156): poner('efectos', T['ambi_dark_woosh'], b, 8, .5)
+    for b in (56, 112): poner('efectos', T['misc_cineboom'], b, 0, .7)
 
-# ---------- 9. master y exportacion ----------
-mezcla = sum(P.values()); final = master(mezcla, -9)
-fade = np.ones(N); i = int(BARS * B); fade[i:] = np.linspace(1, 0, N - i) ** 2; final *= fade
-base = str(salida / 'Delectrico (Remix)')
-sf.write(base + '.wav', final.T, SR, subtype='PCM_24')
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', base + '.wav', '-b:a', '320k', '-metadata', 'title=Deléctrico (Remix)', '-metadata', 'artist=Babasónicos', '-metadata', 'TBPM=122', '-metadata', 'TKEY=Dm', base + '.mp3'], check=True)
-(salida / 'pistas').mkdir(exist_ok=True); esc = .5 / max(np.abs(x).max() for x in P.values())
-with ThreadPoolExecutor(4) as ex: list(ex.map(lambda kx: sf.write(salida / 'pistas' / f'{kx[0]}.flac', (kx[1] * esc).T, SR, subtype='PCM_24'), P.items()))
-print('LUFS', round(lufs(final), 2), 'duracion', round(N / SR), 's')
+# ---------- 2. lo que tiene tono ----------
+def golpe_bajo(m, acento):
+    """Rolling bass: sierra con filtro que se cierra rapido (el 'taca-taca') y un seno abajo que da peso."""
+    n = int(.98 * ST); f = nota(m); t = np.arange(n) / SR
+    x = .7 * saw(f, n) + .45 * saw(f * 1.007, n, .3) + .3 * saw(f * 2, n, .6)
+    x = filtro(np.tanh(1.5 * x), 110 + 1500 * acento * np.exp(-t / .038), 2.2)[0]
+    return np.tanh(2.0 * (.8 * x + .75 * np.sin(2 * np.pi * f * t))) * env(n, .002, .12, .55, .012) * (.65 + .35 * acento)
+
+ARP = [69, 74, 69, 76, 67, 69, 74, 67, 69, 76, 67, 74, 69, 67, 74, 72]     # notas del riff de la guitarra
+MEL = [(0,0,8,69),(0,8,8,74),(1,0,12,72),(1,12,4,74),(2,0,8,76),(2,8,4,74),(2,12,4,72),(3,0,12,74),(3,12,4,71),
+       (4,0,8,69),(4,8,8,74),(5,0,12,77),(5,12,4,76),(6,0,8,76),(6,8,4,74),(6,12,4,72),(7,0,16,74)]
+COMPUERTA = [1, .12, .75, 1, .12, .95, .5, .12, 1, .12, .7, .95, .15, 1, .6, .85]    # ritmo de la guitarra distorsionada
+
+def tonal(tono):
+    global TR; TR = tono
+    d6, dft = separar('htdemucs_6s'), separar('htdemucs_ft')
+    with ThreadPoolExecutor(2) as ex: voz, gtr = ex.map(lambda r: cargar(r, tono), (dft / 'vocals.wav', d6 / 'guitar.wav'))
+    # bajo
+    c = {}
+    for b in KICK:
+        if b < 16 or b >= 178: continue
+        voz_enc = arm[b] if b in range(32, 56) or b in range(88, 96) or b in range(144, 160) else 'Dm'
+        r = BAJO[voz_enc]                                           # con voz sigue los acordes; sin voz, Re fijo: mas hipnotico
+        for s in range(16):
+            if s % 4 == 0 and not b in DROP: continue
+            ac = {0: .25, 1: .55, 2: 1, 3: .75}[s % 4]; m = r
+            if s in (7, 14): m += 12
+            if b % 4 == 3 and voz_enc == 'Dm' and s >= 12: m = (38, 36, 41, 36)[s - 12]
+            if b < 32 and s in (1, 5, 9): continue                  # al principio respira mas
+            if (m, ac) not in c: c[m, ac] = golpe_bajo(m, ac)
+            poner('bajo', c[m, ac], b, s, .9 + .2 * (s % 4 == 2))
+    # colchon de fondo
+    for b in range(24, 176):
+        n = int(1.35 * B); x = sum(supersaw(nota(m), n, 5, 13) for m in ACORDE[arm[b]])
+        poner('colchon', x * env(n, .25, 9, 1, .6), b)
+    # arpegio metalico: mitad FM (metal), mitad sierra corta
+    ca = {}
+    for b in range(24, 176):
+        for s in range(16):
+            m = ARP[(s + 5 * (b % 2)) % 16] + (12 if b in DROP and s % 8 == 3 else 0)
+            if m not in ca:
+                n = int(3 * ST); t = np.arange(n) / SR
+                met = np.stack([fm(nota(m, -4), n, 3.51, 3.2, .06), fm(nota(m, 4), n, 3.49, 3.2, .06)])
+                ca[m] = filtro(.55 * met + .6 * supersaw(nota(m), n, 3, 9, .6), 700 + 6500 * np.exp(-t / .045), 1.3) * env(n, .001, .1, 0, .05)
+            poner('arpegio', ca[m], b, s, (.9, .55, .75, .6)[s % 4])
+    # sinte de fondo, metalico
+    def melodia(en, g=1.0):
+        for cc, s, l, m in MEL:
+            n = int((l + .8) * ST); t = np.arange(n) / SR
+            x = .6 * supersaw(nota(m), n, 5, 11, .9) + .55 * np.stack([fm(nota(m, -5), n, 2.0, 2.2, .5), fm(nota(m, 5), n, 3.51, 1.6, .3)])
+            poner('sinte', x * env(n, .02, .5, .7, .12), en + cc, s, g)
+    for e in (72, 80, 96, 136, 160): melodia(e)
+    # piano, apenas, en los breaks
+    for b in list(range(56, 72)) + list(range(112, 128)):
+        A = ACORDE[arm[b]]
+        for s, m, g in ((0, A[0], .8), (0, A[2] + 12, .7), (6, A[4], .5), (10, A[3] + 12, .55), (14, A[1] + 12, .4)):
+            n = int(14 * ST); t = np.arange(n) / SR; f = nota(m)
+            x = sum(np.sin(2 * np.pi * f * h * (1 + .0004 * h * h) ** .5 * t) * np.exp(-t * (1.1 + .75 * h)) / h ** 1.5 for h in range(1, 9))
+            poner('piano', np.stack([x, np.roll(x, 12)]) * env(n, .004, 9, 1, .15), b, s, g)
+    # guitarra original
+    for b in range(8, 32, 4): pegar('guitarra', gtr, 4, 4, b)
+    pegar('guitarra', gtr, 12, 16, 32); pegar('guitarra', gtr, 20, 8, 48)
+    pegar('guitarra', gtr, 4, 4, 56); pegar('guitarra', gtr, 8, 3, 60); pegar('guitarra', gtr, 7, 1, 63)
+    pegar('guitarra', gtr, 39, 8, 64, fin=1)
+    for b in (72, 76, 80, 84, 96, 100, 136, 140, 160, 164, 168, 172): pegar('guitarra', gtr, 4, 4, b)
+    pegar('guitarra', gtr, 59, 8, 88); pegar('guitarra', gtr, 59, 16, 144)
+    P['guitarra'] = fx(P['guitarra'], HighpassFilter(150), Compressor(-22, 2.5, 12, 140), PeakFilter(2600, 1.5, .8))
+    # la misma guitarra con distorsion, cortada en semicorcheas: el motor de los drops
+    x = np.zeros((2, N))
+    for b in DROP:
+        i, j = int(b * B), int((b + 1) * B); x[:, i:j] = P['guitarra'][:, i:j]
+    x = distorsion(x / np.abs(x).max(), 14)
+    g = np.zeros(N)
+    for b in DROP:
+        for s in range(16): g[int(round(b * B + s * ST)):int(round(b * B + (s + 1) * ST))] = COMPUERTA[s]
+    g = oaconvolve(g, np.hanning(353) / np.hanning(353).sum(), mode='same')
+    y = x * g; y[1] = .55 * y[1] + .7 * np.roll(y[0], int(.013 * SR)); P['guitarra_dist'] = y
+    # voz
+    pegar('voz', voz, 12, 16, 32); pegar('voz', voz, 20, 8, 48, antes=1)
+    P['voz'][:, int(47.75 * B):int(48 * B)] *= .8                  # ahi se pisan la cola del verso y el arranque del estribillo
+    pegar('voz', voz, 30, 8, 56); pegar('voz', voz, 39, 8, 64, antes=0, fin=1)
+    pegar('voz', voz, 59, 8, 88, antes=1)
+    pegar('voz', voz, 51, 8, 112, antes=.5); pegar('voz', voz, 74, 8, 120)
+    for b in (128, 130, 132): pegar('voz', voz, 80, 2, b)
+    for b in (134, 134.25, 134.5, 134.75): pegar('voz', voz, 80.25, .25, b)
+    for i in range(6): pegar('voz', voz, 80.25, .125, 135 + i * .125, g=.9)
+    pegar('voz', voz, 59, 16, 144, antes=1)
+    v = P['voz']; e = np.sqrt(oaconvolve((v ** 2).sum(0), np.ones(2205) / 2205, mode='same').clip(0)); r = e.max()
+    v *= np.clip((20 * np.log10(e / r + 1e-9) + 42) / 10, 0, 1)     # puerta: calla los restos de la separacion entre frases
+    P['voz'] = fx(v, HighpassFilter(120), HighpassFilter(120), PeakFilter(300, -3.5, 1), Compressor(-26, 3.5, 3, 80), Compressor(-18, 2.5, 15, 200),
+                  PeakFilter(3200, 3.5, .8), HighShelfFilter(9000, 3))
+    for b in list(range(74, 88, 4)) + list(range(98, 104, 4)) + [105, 109, 138, 142, 162, 166, 170]:
+        pegar('cortes', voz, 80.25, .5, b + .25); pegar('cortes', voz, 81.5, .5, b + 1.5)
+    P['cortes'] = fx(P['cortes'], HighpassFilter(350), Compressor(-24, 3, 4, 90), PeakFilter(2500, 2, .8), LowpassFilter(8000))
+
+VOL = dict(kick=-15, bajo=-17.5, palmas=-20.5, platillos=-21.5, percus=-20.5, loop=-24, redoble=-25, efectos=-23, guitarra=-19.5, guitarra_dist=-16.5,
+           voz=-15, cortes=-22, arpegio=-23, sinte=-26, colchon=-25, piano=-28)
+MONO = {'kick', 'bajo'}
+
+# ---------- 3. exportar en bloques de 4 compases para la mesa ----------
+MG = int(.06 * SR)                                                  # 60 ms de margen a cada lado para fundir bloques
+KB = dict(voz=192, guitarra=160, guitarra_dist=160, kick=96, bajo=96)
+def exportar(grupo, tono, ids, info):
+    tmp = salida / 'tmp'; tmp.mkdir(exist_ok=True); aud = salida / 'mesa' / 'audio'; aud.mkdir(parents=True, exist_ok=True)
+    def nivel(k):
+        x = nivelar(P[k], VOL[k]); pico = np.abs(x).max(); return k, x / pico * .89, 20 * np.log10(pico / .89)
+    with ThreadPoolExecutor(4) as ex: L = list(ex.map(nivel, ids))
+    if tono == 0:
+        for k, x, g in L:
+            m = np.abs(x).max(0); q = [m[int(i * ST):int((i + 1) * ST)].max() for i in range(BARS * 16)]
+            info.setdefault('pistas', {})[k] = dict(picos=''.join(chr(48 + int(min(61, v / .89 * 61))) for v in q))
+            if k == 'voz':
+                e = np.array(q); info['vozenv'] = ''.join(str(int(min(9, 12 * v / e.max()))) for v in e)
+            sf.write(salida / f'pista_{k}.flac', (x * 10 ** ((g - 6) / 20)).T.clip(-1, 1), SR, subtype='PCM_24')
+    def bloque(a):
+        k, x, g, b = a; i, j = int(round(b * B)) - MG, int(round((b + 4) * B)) + MG
+        y = np.zeros((2, j - i)); s = max(i, 0); z = x[:, s:min(j, N)]; y[:, s - i:s - i + z.shape[1]] = z
+        if np.abs(y).max() < 1e-4: return k, b, b''
+        w = tmp / f'{k}_{tono}_{b}.wav'; sf.write(w, (y.mean(0) if k in MONO else y.T), SR, subtype='PCM_24')
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(w), '-c:a', 'libmp3lame', '-b:a', f'{KB.get(k, 128)}k', '-map_metadata', '-1', '-id3v2_version', '0', '-f', 'mp3', '-'], capture_output=True, check=True).stdout
+        w.unlink(); return k, b, r
+    with ThreadPoolExecutor(4) as ex: R = list(ex.map(bloque, [(k, x, g, b) for k, x, g in L for b in range(0, BARS, 4)]))
+    idx = info.setdefault('bloques', {}).setdefault(grupo, [])
+    for a in range(0, BARS, 16):                                    # un archivo cada 16 compases, con sus 4 bloques adentro
+        buf = b''
+        for b in range(a, min(a + 16, BARS), 4):
+            e = {}
+            for k, bb, r in R:
+                if bb == b and r: e[k] = [len(buf), len(r)]; buf += r
+            idx.append(e)
+        (aud / f'{grupo}-{a // 16:02d}.mp3').write_bytes(buf)
+    info.setdefault('gan', {})[grupo] = {k: round(g, 2) for k, _, g in L}
+
+info = dict(bpm=BPM, compases=BARS, margen=.06, secciones=SECC, golpes=golpes, tonos=TONOS)
+ritmo(); RIT = list(P); exportar('ritmo', 0, RIT, info); P.clear()
+for t in TONOS:
+    rng = np.random.default_rng(11); import motor; motor.rng = rng
+    tonal(t); exportar(f't{t}', t, list(P), info); P.clear(); print('tono', t, 'listo', flush=True)
+info['orden'] = ['kick', 'bajo', 'palmas', 'platillos', 'percus', 'loop', 'guitarra', 'guitarra_dist', 'voz', 'cortes', 'arpegio', 'sinte', 'colchon', 'piano', 'redoble', 'efectos']
+assert set(info['orden']) == set(info['pistas'])
+(salida / 'mesa' / 'pistas.json').write_text(json.dumps(info, separators=(',', ':')))

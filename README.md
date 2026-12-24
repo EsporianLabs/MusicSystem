@@ -39,11 +39,13 @@ Basado en guías de terceros y foros de Pioneer DJ; no se pudo abrir la document
 
 ## Remixes
 
-`remix/delectrico.py` arma un remix de Deléctrico (indie dance / melodic techno, 122 BPM, Re menor).
-Prueba de concepto: el arreglo está escrito a mano para ese tema, no sirve todavía para cualquier canción.
+`remix/delectrico.py` arma los sonidos de un remix de Deléctrico (indie dance / melodic techno, 124 BPM)
+y `remix/mesa/` es la mesa de mezcla web: curvas de automatización, EQ, compresor, reverb, eco y sidechain
+por pista. Prueba de concepto: el arreglo está escrito a mano para ese tema.
 
     pip install demucs librosa pedalboard soundfile scipy numba pyloudnorm
-    python remix/delectrico.py "CANCION.mp3" "CARPETA_SALIDA"
+    python remix/delectrico.py "CANCION.mp3" "CARPETA_SALIDA" 0,-3,-2,2
+    cp remix/mesa/* CARPETA_SALIDA/mesa/ && python -m http.server -d CARPETA_SALIDA/mesa
 
-También necesita `ffmpeg` y `rubberband` instalados. Exporta WAV, MP3 y las pistas sueltas.
-El audio no se sube al repo: la canción original tiene derechos.
+Necesita `ffmpeg` y `rubberband`. El último argumento son los tonos a generar, en semitonos (0 = original).
+El audio de la canción no se sube al repo: tiene derechos. Créditos de las muestras en `remix/muestras/CREDITOS.md`.

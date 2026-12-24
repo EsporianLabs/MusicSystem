@@ -72,11 +72,13 @@ def corte(x, f, tipo, orden=4):
 
 # ---------- bateria ----------
 def bombo():
-    n = int(.42 * SR); t = np.arange(n) / SR
-    f = 49 + 95 * np.exp(-t / .022) + 260 * np.exp(-t / .004)
-    c = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / .16) * env(n, .0008, 9, 1, .1)
-    click = corte(rng.standard_normal(n), 2500, 'high') * np.exp(-t / .004) * .12
-    return np.tanh(1.9 * c + click) / np.tanh(1.9)
+    """Bombo de club: golpe que cae rapido a 49 Hz, cuerpo largo, un toc en medios y un click arriba."""
+    n = int(.46 * SR); t = np.arange(n) / SR
+    f = 49 + 120 * np.exp(-t / .028) + 420 * np.exp(-t / .0045)
+    cuerpo = np.sin(2 * np.pi * np.cumsum(f) / SR) * (.45 * np.exp(-t / .06) + .75 * np.exp(-(t / .27) ** 2.2))
+    toc = np.sin(2 * np.pi * 185 * t) * np.exp(-t / .016) * .35
+    click = corte(rng.standard_normal(n), [1800, 9000], 'band', 2) * np.exp(-t / .0035) * .5
+    return np.tanh(2.6 * cuerpo + toc + click) * env(n, .0004, 9, 1, .07)
 
 
 def palmas():
@@ -97,6 +99,20 @@ def platillo(largo, dec, base=1.0):
 def shaker():
     n = int(.09 * SR); t = np.arange(n) / SR
     return corte(corte(rng.standard_normal((2, n)), 5000, 'high', 2), 12000, 'low', 2) * np.sin(np.pi * np.minimum(t / .07, 1)) ** 2
+
+
+def fm(f, n, razon=3.51, indice=4.0, dec=.09):
+    """Sintesis FM: un tono modula a otro. Con razon no entera suena a metal."""
+    t = np.arange(n) / SR
+    return np.sin(2 * np.pi * f * t + indice * np.exp(-t / dec) * np.sin(2 * np.pi * f * razon * t))
+
+
+def distorsion(x, ganancia):
+    """Pedal + parlante de guitarra: satura asimetrico y recorta los agudos asperos."""
+    y = resample_poly(corte(x, 130, 'high', 2), 4, 1, axis=1)
+    y = np.tanh(ganancia * y + .15); y = np.tanh(1.8 * y - .1)
+    y = corte(resample_poly(y, 1, 4, axis=1), 90, 'high', 2)
+    return corte(corte(y, 5200, 'low', 2), 7000, 'low', 2)
 
 
 def tom(m, dec=.13):
