@@ -2,25 +2,24 @@
 
 De "me gusta" en Spotify a pendrive listo para compactera.
 
-    Spotify -> temas.csv (lista clasificada) -> playlist Download -> MediaHuman -> organizar.py -> Rekordbox -> pendrive
+    Escuchar -> guardar en Download -> MediaHuman -> ordenador.html -> Rekordbox -> pendrive
 
-## Pasos para cada fecha
+## Pasos
 
-1. Mandarle a Claude capturas de Spotify. Devuelve `listas/FECHA/` con la lista y los scripts.
-2. Abrir youtube.com en Chrome, F12, pestaña Console, pegar el archivo `.js` que manda Claude y Enter.
-   Los temas seguros van a la playlist Download; lo nuevo va a "Para escuchar", y de ahí se pasa a
-   mano a Download lo que guste. (Los `.local.js` no se suben al repo porque llevan links personales.)
-   Si Chrome no deja pegar, escribir `allow pasting`, Enter, y pegar de nuevo.
-3. Descargar con MediaHuman, como siempre.
-4. Repartir en carpetas (necesita Python 3). Copia, nunca borra:
+1. Escuchar los links y guardar en la playlist Download solo lo que guste.
+2. Descargar con MediaHuman.
+3. Abrir `ordenador.html` con Chrome o Edge y elegir la carpeta de descargas. Escuchar cada tema y
+   tocar a qué carpeta va. "Crear carpetas" copia todo a `Musica ordenada`, con una playlist
+   `.m3u8` por carpeta. Los originales no se tocan.
+4. En Rekordbox, importar las `.m3u8`, analizar y exportar al pendrive (abajo).
 
-       python organizar.py "CARPETA_DE_DESCARGAS" listas/2026-12-24/temas.csv "CARPETA_DESTINO"
+## Cómo está hecho
 
-5. Importar las carpetas en Rekordbox, analizar y ordenar por BPM. Escuchar los que desentonen:
-   la clasificación es por artista y género, no por BPM medido.
-6. Exportar al pendrive (abajo).
-
-Para cambiar un tema de carpeta, editar la columna `carpeta` de `temas.csv`.
+- `ordenador.html`: el programa, un solo archivo sin instalación ni internet. Se genera, no se edita.
+- `app/plantilla.html`: el código. `python app/armar.py` le mete las listas de `listas/*/temas.csv`.
+- La sugerencia sale de esas listas; si el tema no está, del BPM medido: menos de 122 Tranqui,
+  122 a 131 Medio, 132 o más Picante. Decide siempre quien escucha.
+- `organizar.py`: versión anterior, por consola. Reemplazada por el programa.
 
 ## Pendrive
 
