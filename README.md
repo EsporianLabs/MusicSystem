@@ -37,6 +37,25 @@ Basado en guías de terceros y foros de Pioneer DJ; no se pudo abrir la document
    clásica. Conviene dejar las dos en el pendrive.
 7. Llevar dos pendrives, de marcas distintas, y probarlos antes en una compactera.
 
+## Sónico, el estudio
+
+`estudio/` es un estudio de producción web, tipo Ableton o Logic simplificado, que sirve para cualquier canción:
+arreglo, sesión, editor de notas y de audio, instrumentos, efectos, automatización, mezcla, grabación, revisión
+para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo corre en el navegador.
+
+    pip install numpy scipy soundfile numba pedalboard demucs      # y ffmpeg instalado
+    git clone https://github.com/sgossner/VCSL && git clone https://github.com/patchbanks/WaivOps-EDM-HSE
+    python estudio/libreria.py VCSL WaivOps-EDM-HSE LIBRERIA       # arma los sonidos
+    python estudio/empaquetar.py LIBRERIA estudio/libreria         # los junta en pocas tiras
+    python -m http.server -d estudio                               # abrir localhost:8000
+    python estudio/separar.py SALIDA cancion.mp3 otra.mp3          # canciones en pistas, para importar juntas
+
+- `motor.js`: sonido; el mismo código toca en vivo y exporta. `banco.js`: audios, librería y guardado.
+- `trabajador.js`: estirar, medir tempo y tonalidad, masterizar y escribir archivos, sin trabar la pantalla.
+- `estudio.js`, `arreglo.js`, `editor.js`, `mezcla.js`, `armado.js`: la pantalla. `datos.js`: sonidos, baterías, ritmos.
+
+Los loops de WaivOps son CC BY 4.0: hay que nombrarlos al publicar un tema que los use. VCSL es dominio público.
+
 ## Remixes
 
 `remix/delectrico.py` arma los sonidos de un remix de Deléctrico (indie dance / melodic techno, 124 BPM)
