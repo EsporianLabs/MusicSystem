@@ -1,5 +1,6 @@
 // Mezcla de partida. Cada numero suelto es un valor fijo; cada lista es una curva [compas, valor, compas, valor...]
 const NOMBRES = {
+  toma: ['Toma', 'Lo que grabaste con el teclado.'],
   golpes: ['Golpes', 'Los tambores que anuncian el drop, y el boom. Se eligen en Antes del drop.'], gtr_quiebre: ['Guitarra del quiebre', 'La guitarra que queda sola antes del drop. Se elige en Antes del drop.'], stab: ['Acordes cortos', 'Golpes de acorde a contratiempo.'], lead: ['Lead', 'Melodía principal de sinte. No suena cuando canta la voz.'], coro: ['Coro', 'Voces sintéticas largas, de fondo.'], sub: ['Sub grave', 'Una nota muy grave y sostenida, más para sentir que para oír.'],
   kick: ['Kick', 'El bombo. Es el que manda: el resto se acomoda a él.'], bajo: ['Rolling bass', "El 'taca-taca' en los graves: semicorcheas de sierra con el filtro que se cierra rápido."],
   palmas: ['Palmas', 'Marcan el segundo y cuarto golpe.'], platillos: ['Platillos', 'Hi-hats y ride. El abierto cae justo entre bombo y bombo.'],
@@ -10,6 +11,7 @@ const NOMBRES = {
   colchon: ['Colchón', 'Acordes largos y oscuros que dan profundidad.'], piano: ['Piano', 'Apenas presente, solo en los breaks.'],
   redoble: ['Redoble', 'Se acelera hasta el quiebre. Se elige en Antes del drop.'], efectos: ['Efectos', 'Barridos, platillos al revés e impactos: avisan que viene algo.'], master: ['Master', 'El tema entero. Lo que toques acá afecta a todo.'] };
 const MEZCLA = {
+  toma: { rev: 18 },
   golpes: { vol: 0, rev: 22 }, gtr_quiebre: { limpia: 110, rev: 34, eco: 42 }, stab: { limpia: 180, rev: 35, eco: 35, bombeo: 55, cede: 50 }, lead: { limpia: 150, rev: 30, eco: 30, bombeo: 50, cede: 60 }, coro: { limpia: 200, rev: 45, bombeo: 60, cede: 50 }, sub: { bombeo: 85 },
   kick: { comp: 15, graves: 1.5, agudos: 1, limpia: [0, 90, 7.9, 30, 8, 20] },
   bajo: { vol: [16, -16, 24, -3, 32, -1, 72, 0, 104, -4, 136, 1, 168, -1, 178, -24], filtro: [16, 220, 32, 1400, 56, 2200, 71.9, 2200, 72, 3000, 88, 5000, 104, 5000, 104.1, 700, 112, 700, 136, 4500, 160, 9000, 168, 2500, 178, 220], comp: 30, bombeo: 85 },
@@ -45,11 +47,13 @@ const TRANS = {
   vacio: { n: 'Vacío', d: 'Un solo golpe gigante, casi dos segundos sin nada, pam pam.', largo: 2.5, calla: [[-1.5, -.53]], ev: [[-2.5, 3, 1, 0], ...PAM] },
   corta: { n: 'Corta', d: 'Silencio y siete golpes seguidos. Es la que estaba, con los tambores nuevos.', largo: 2.5, calla: [], ev: fila(-1, .125, [[1, .7], [1, .75], [1, .8, 3], [1, .85, 3], [2, .85, 5], [2, .92, 5], [2, 1, 7]]) },
   sin: { n: 'Sin corte', d: 'La música sigue de largo hasta el drop, solo con el boom.', largo: 0, calla: [], ev: [] } };
-const DROPS = [72, 136], tramoTr = () => ({ 72: { t: 'epica', s: 'tribu', g: 'no', r: 'militar' }, 136: { t: 'sin', s: 'tribu', g: 'no', r: 'militar' } });
+const dropsDe = E => Object.keys(E.tr).map(Number).sort((a, b) => a - b);
+const tramoTr = () => ({ 72: { t: 'epica', s: 'tribu', g: 'no', r: 'militar' }, 136: { t: 'sin', s: 'tribu', g: 'no', r: 'militar' } });
 const CORTES_VIEJOS = [[69.5, 70], [70, 72]];                    // el silencio fijo de la version anterior: lo reemplaza "Antes del drop"
-const estadoInicial = orden => completar({ v: 1, bpm: 124, tono: 0, sc: true, p: { master: neutro(MEZCLA.master) } }, orden);
+const estadoInicial = INFO => completar({ v: 1, bpm: 124, tono: 0, sc: true, p: { master: neutro(MEZCLA.master) } }, INFO);
 // q: pistas quitadas. ex: canales agregados. tr: que pasa antes de cada drop. Una mezcla guardada con una version anterior sigue sirviendo: se le agrega lo que no tenia
-function completar(E, orden) {
+function completar(E, INFO) {
+  const orden = INFO.orden; E.len ??= INFO.compases; E.sec ??= INFO.secciones.map(x => [...x]); E.ver ??= 'oficial';
   E.q ??= ['percus']; E.ex ??= []; E.cortes ??= []; E.gr ??= [];
   if (!E.tr) {
     E.tr = tramoTr(); E.cortes = E.cortes.filter(c => !CORTES_VIEJOS.some(([a, b]) => c.a === a && c.b === b)); delete E.p.golpes;      // tambores nuevos: el ajuste de los viejos no les sirve
@@ -57,6 +61,6 @@ function completar(E, orden) {
     if (c) { for (const [de, a] of [[72, 75], [136, 139]]) { const i = c.vol.findIndex(q => q[0] === de), v0 = c.vol[i - 1]?.[1]; if (corre('vol', de, a) && v0 !== undefined) c.vol.splice(i, 0, [de, v0 - 3]); corre('filtro', de, a); } }   // el colchon ya no se cierra de golpe al entrar el drop
   }
   for (const id of orden) E.p[id] ??= neutro(MEZCLA[id]); for (const x of E.gr) E.p[x.id] ??= neutro();
-  for (const id in E.p) { const p = E.p[id]; for (const k in PARAM) p.c[k] ??= [[0, PARAM[k][3]]]; p.r = { ...VEL, ...p.r }; p.v ??= ARRANCA[id] ?? 'orig'; }
+  for (const id in E.p) { const p = E.p[id]; for (const k in PARAM) p.c[k] ??= [[0, PARAM[k][3]]]; p.r = { ...VEL, ...p.r }; p.v ??= ARRANCA[id] ?? 'orig'; if (p.de === 'toma') p.notas ??= []; }
   return E;
 }
