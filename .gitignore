@@ -1,1 +1,8 @@
 *.local.js
+
+# audio y cache
+*.wav
+*.mp3
+*.flac
+__pycache__/
+estudio/libreria/
