@@ -52,6 +52,8 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 
 - `motor.js`: sonido; el mismo código toca en vivo y exporta. `banco.js`: audios, librería y guardado.
 - `trabajador.js`: estirar, medir tempo y tonalidad, masterizar y escribir archivos, sin trabar la pantalla.
+- `cambiar.js`: probar otros bombos, palmas o platillos sobre el tema, con recomendaciones. Si la pista es audio
+  encuentra los golpes y la pasa a batería; el original vuelve con un click.
 - `estudio.js`, `arreglo.js`, `editor.js`, `mezcla.js`, `armado.js`: la pantalla. `datos.js`: sonidos, baterías, ritmos.
 
 Los loops de WaivOps son CC BY 4.0: hay que nombrarlos al publicar un tema que los use. VCSL es dominio público.
@@ -71,6 +73,18 @@ por pista. Prueba de concepto: el arreglo está escrito a mano para ese tema.
     python remix/grooves.py achicar "CARPETA_SALIDA" && python remix/grooves.py unir "CARPETA_SALIDA"
     node remix/versiones.js CARPETA_SALIDA/mesa/pistas.json CARPETA_SALIDA/mesa/versiones.json   # la oficial y las cinco alternativas
     cp remix/mesa/* CARPETA_SALIDA/mesa/ && python -m http.server -d CARPETA_SALIDA/mesa
+
+### El remix dentro de Sónico
+
+`remix/sonico/` pasa la mezcla de la mesa a un proyecto de Sónico y arma dos versiones épicas, Catedral y Amanecer.
+Se corre desde una carpeta de trabajo con `imp/` y `entrega/`, la mesa en localhost:8131 (con un `mudo.html` vacío)
+y `estudio/` en localhost:8130 (con `imp/` adentro).
+
+    node remix/sonico/imprimir.js kick,bajo,palmas,...,ref,seco   # cada canal de la mesa por separado
+    python remix/sonico/cortar.py                                 # tramos con sonido, en FLAC
+    node remix/sonico/armar.js                                    # proyecto oficial (remix.js)
+    node remix/sonico/comparar.js '[["a",0,32,1]]' && python remix/sonico/comparar.py '[["a",0,32,1]]'   # ¿suena igual?
+    node remix/sonico/versiones.js catedral                       # versiones épicas (epicas.js)
 
 Necesita `ffmpeg` y `rubberband`. Agregar `ritmo` al final de `delectrico.py` rehace solo la batería.
 El tercer argumento son los tonos a generar, en semitonos (0 = original).
