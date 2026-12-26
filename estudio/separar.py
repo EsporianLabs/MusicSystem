@@ -22,14 +22,13 @@ def separar(cancion: Path, salida: Path) -> Path:
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "entrada.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(cancion), "-ar", "44100", "-ac", "2", str(wav)], check=True)
-        subprocess.run([sys.executable, "-m", "demucs", "-n", "htdemucs_6s", "--float32", "-o", tmp, str(wav)], check=True)
-        for parte in sorted((Path(tmp) / "htdemucs_6s" / "entrada").glob("*.wav")):
-            audio, sr = sf.read(parte, always_2d=True)
-            pico = abs(audio).max()
-            if pico < 1e-3:  # el modelo no encontró ese instrumento
-                continue
-            # todas bajan lo mismo: si alguna se pasara de 0 dB, la suma dejaría de ser la canción
-            sf.write(destino / f"{cancion.stem} - {parte.stem}.flac", (audio * 0.89).clip(-1, 1), sr, subtype="PCM_24")
+        subprocess.run([sys.executable, "-m", "demucs", "-n", "htdemucs_6s", "--float32", "--clip-mode", "none", "-o", tmp, str(wav)], check=True)
+        partes = {p.stem: sf.read(p, always_2d=True) for p in sorted((Path(tmp) / "htdemucs_6s" / "entrada").glob("*.wav"))}
+        # todas bajan lo mismo: si cada una se ajustara por su cuenta, la suma dejaría de ser la canción
+        baja = min(1, 0.98 / max(abs(audio).max() for audio, _ in partes.values()))
+        for nombre, (audio, sr) in partes.items():
+            if abs(audio).max() > 1e-3:  # si no, el modelo no encontró ese instrumento
+                sf.write(destino / f"{cancion.stem} - {nombre}.flac", audio * baja, sr, subtype="PCM_16")
     return destino
 
 
