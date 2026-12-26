@@ -14,7 +14,7 @@ TOPE = 6_000_000  # bytes por tira
 de, a = map(Path, sys.argv[1:3]); (a / 'p').mkdir(parents=True, exist_ok=True); lib = json.loads((de / 'libreria.json').read_text())
 grupos = defaultdict(list)
 for s in lib['sonidos']: grupos[s['f'].split('/')[1].split('-')[0]].append(s['f'])
-for i in lib['instrumentos']: grupos[i['id']] += [z[1] for z in i['zonas']]
+for i in lib['instrumentos']: grupos[i['id']] += [f for z in i['zonas'] for f in z[1:]]
 paq = {}
 def cerrar(nombre, canales, L):
     if not L: return

@@ -40,10 +40,11 @@ const Banco = {
   },
   /** Mínimos y máximos cada 256 muestras, para dibujar la onda. */
   picos(b) { const n = Math.ceil(b.length / 256), o = new Int8Array(n * 2), C = []; for (let c = 0; c < b.numberOfChannels; c++) C.push(b.getChannelData(c)); let m = .0001; const f = new Float32Array(n * 2); for (let i = 0; i < n; i++) { let a = 0, z = 0; for (const x of C) for (let k = i * 256, e = Math.min(b.length, k + 256); k < e; k += 2) { const v = x[k]; if (v < a) a = v; if (v > z) z = v; } f[2 * i] = a; f[2 * i + 1] = z; m = Math.max(m, -a, z); } for (let i = 0; i < f.length; i++) o[i] = f[i] / m * 127; return { d: o, n, m }; },
-  zonas(i) { if (i.instr) return (this.lib.instrumentos.find(x => x.id == i.instr)?.zonas || []).map(z => [z[0], 'libreria:' + z[1]]); return i.audio ? [[i.raiz ?? 60, i.audio]] : []; },
+  grabado(i) { return i.instr && this.lib.instrumentos.find(x => x.id == i.instr); },
+  zonas(i) { if (i.instr) return (this.lib.instrumentos.find(x => x.id == i.instr)?.zonas || []).map(z => [z[0], ...z.slice(1).map(f => 'libreria:' + f)]); return i.audio ? [[i.raiz ?? 60, i.audio]] : []; },
   ruido(c) { if (!this._r) { this._r = new AudioBuffer({ length: SR * 2, sampleRate: SR }); const d = this._r.getChannelData(0), r = rnd(99); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; } return this._r; },
   /** Todos los audios que un proyecto necesita para sonar. */
-  usados(P) { const S = new Set(); for (const p of P.pistas) { if (p.inst?.tipo == 'bateria') p.inst.pads.forEach(d => d.s && S.add(d.s)); if (p.inst?.tipo == 'muestras') this.zonas(p.inst).forEach(z => S.add(z[1])); } for (const p of P.pistas) for (const c of [...p.clips || [], ...Object.values(p.celdas || {})]) if (c.audio) S.add(c.audio); return S; },
+  usados(P) { const S = new Set(); for (const p of P.pistas) { if (p.inst?.tipo == 'bateria') p.inst.pads.forEach(d => d.s && S.add(d.s)); if (p.inst?.tipo == 'muestras') this.zonas(p.inst).forEach(z => z.slice(1).forEach(f => S.add(f))); } for (const p of P.pistas) for (const c of [...p.clips || [], ...Object.values(p.celdas || {})]) if (c.audio) S.add(c.audio); return S; },
   clave(c, P) { const a = this.info(c.audio) || {}, m = c.modo || 'libre'; if (m == 'libre' || !a.bpm) return null; if (m == 'repitch') return null; const s = +(c.semis || 0); if (!a.marcas && Math.abs(P.bpm / a.bpm - 1) < 2e-5 && !s) return null; return [c.audio, P.bpm, s, a.bpm, a.cero, a.marcas ? a.marcas.length + '_' + a.marcas[1] : ''].join('|'); },
   listo(c, P) {
     const a = this.info(c.audio) || {}, m = a.bpm ? c.modo || 'libre' : 'libre', spb = 60 / P.bpm, k = this.clave(c, P); let R;

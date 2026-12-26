@@ -1,9 +1,10 @@
 """Arma la librería de sonidos del estudio: sonidos sintetizados acá + grabaciones de dominio público.
 
-    python estudio/libreria.py CARPETA_VCSL CARPETA_WAIVOPS SALIDA
+    python estudio/libreria.py CARPETA_VCSL CARPETA_WAIVOPS SALIDA [CARPETA_VSCO]
 
 CARPETA_VCSL:    git clone https://github.com/sgossner/VCSL           (dominio público, CC0)
 CARPETA_WAIVOPS: git clone https://github.com/patchbanks/WaivOps-EDM-HSE  (CC BY 4.0: hay que nombrarlos)
+CARPETA_VSCO:    git clone https://github.com/sgossner/VSCO-2-CE      (dominio público, CC0): los chelos
 Deja SALIDA/libreria.json y los audios en SALIDA/s/."""
 import sys, json, re, subprocess
 from pathlib import Path
@@ -13,6 +14,7 @@ AQUI = Path(__file__).parent; sys.path.insert(0, str(AQUI.parent / 'remix'))
 import motor
 from motor import SR, corte, filtro, env, supersaw, saw, fm, hz, reverb, eco, distorsion
 VCSL, WAIV, SAL = map(Path, sys.argv[1:4]); (SAL / 's').mkdir(parents=True, exist_ok=True)
+VSCO = Path(sys.argv[4]) if len(sys.argv) > 4 else None
 rng = motor.rng = np.random.default_rng(11)
 T = lambda s: np.arange(int(s * SR)) / SR
 ruido = lambda s, c=2: rng.standard_normal((c, int(s * SR)))
@@ -184,7 +186,35 @@ LI = [('Piano de cola', CH / 'Zithers/Grand Piano, Steinway B/Sus', rf'_{NN}_vl3
       ('Vibráfono', I / 'Vibraphone', rf'hard_{NN}_v2', 'mallet', 5, 4, None, 0), ('Vibráfono con arco', I / 'Vibraphone', rf'bowed_{NN}_', 'pad cine', 6, 3, None, 0), ('Marimba', I / 'Marimba', rf'_{NN}_med', 'mallet madera', 2.5, 4, None, 0), ('Balafón', I / 'Balafon/Traditional Mallet', rf'{NN}', 'africa mallet', 2, 3, None, 0), ('Glockenspiel', I / 'Glockenspiel', rf'medium_{NN}_', 'campanitas', 3, 4, None, 0),
       ('Campanas tubulares', I / 'Tubular Bells 1', rf'_{NN}_f', 'campana epico', 7, 3, None, 0), ('Campanas de mano', I / 'Hand Chimes', rf'_{NN}_', 'campana suave', 5, 4, None, 0), ('Kalimba', VCSL / 'Idiophones/Plucked Idiophones/Kalimba, Kenya', rf'_{NN}_', 'africa organico', 3, 2, None, 0), ('Órgano de tubos', VCSL / 'Aerophones/Edge-blown Aerophones/Pipe Organ/Loud', rf'_{NN}', 'iglesia epico', 7, 5, None, 0), ('Órgano suave', VCSL / 'Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet', rf'_{NN}', 'iglesia pad', 7, 5, None, 0),
       ('Saxo tenor', VCSL / 'Aerophones/Reed Aerophones/Tenor Saxophone/Vibrato', rf'_{NN}_var', 'viento', 5, 4, None, 0), ('Copas de cristal', VCSL / 'Idiophones/Friction Idiophones/Wine Glasses', rf'_{NN}_Slow.*[Mm]ain', 'pad etereo', 6, 3, None, 0)]
+# ---------- chelos: una sección real (VSCO 2 CE, dominio público) ----------
+def chelos():
+    """Largos: dos grabaciones por nota (arco suave y arco fuerte) y un tramo que se repite fundido, para sostener lo que haga falta."""
+    if not VSCO: return []
+    from scipy.signal import resample_poly
+    D = VSCO / 'Strings/Cello Section'; R = []
+    def abrir(p, seg):
+        x, sr = sf.read(p, always_2d=True); x = x.T.astype(float)
+        if sr != SR: g = np.gcd(sr, SR); x = resample_poly(x, SR // g, sr // g, axis=1)
+        x = corte(x, 35, 'high', 2); m = np.abs(x).max(0); i = max(0, int(np.argmax(m > .03 * m.max())) - 60); x = x[:, i:i + int(seg * SR)]; return np.pad(x, ((0, 0), (0, int(seg * SR) - x.shape[1])))
+    rms = lambda x: np.sqrt((x ** 2).mean())
+    def notas(sub, pat): return {12 * int(m[2]) + 12 + NOTA[m[1]] + 12: p for p in sorted((D / sub).glob('*.wav')) if (m := re.match(pat, p.name))}      # sus octavas empiezan una más abajo
+    def escribe(b, k, q, x): f = f's/i-{b}-{k}{q}.wav'; sf.write(SAL / f, (x + (rng.random(x.shape) - rng.random(x.shape)) / 32768).T.clip(-1, 1), SR, subtype='PCM_16'); return f
+    A, Z, F = 1.9, 4.3, .7; a, z, f = (int(v * SR) for v in (A, Z, F)); S, L = notas('susvib', r'susvib_([A-G]#?)(\d)_v1_1'), notas('susvib', r'susvib_([A-G]#?)(\d)_v3_1'); zs = []
+    def bucle(x, nivel):
+        e = np.sqrt(np.convolve((x ** 2).mean(0), np.ones(SR // 2) / (SR // 2), 'same')); x = x * np.clip(e[a:z].mean() / np.maximum(e, 1e-5), .5, 2) ** (np.clip((np.arange(x.shape[1]) - a / 2) / a, 0, 1) * .85)      # el sostén queda parejo y la vuelta no se nota
+        t = np.linspace(0, np.pi / 2, f); y = x[:, :z].copy(); y[:, z - f:] = x[:, z - f:z] * np.cos(t) + x[:, a - f:a] * np.sin(t); return y * nivel / rms(y[:, a:])
+    for k in sorted(S):
+        s, l = abrir(S[k], 5.5), abrir(L[k], 5.5); d = altura(l) - k; d = 0 if not abs(d) < .8 else round(float(d), 2)
+        zs.append([k + (d if abs(d) > .05 else 0), escribe('chelos', k, 's', bucle(s, .075)), escribe('chelos', k, 'f', bucle(l, .15))])
+    R.append(dict(id='i-chelos', n='Chelos', t='cuerdas arco cine emotivo real', zonas=zs, bucle=[A, Z], fuerza=1, lic='vsco'))
+    for nom, b, sub, pre, seg, tg in (('Chelos cortos', 'chelos-cortos', 'spic', 'spic', 1.6, 'cuerdas staccato ritmo cine real'), ('Chelos pellizcados', 'chelos-pellizcados', 'pizzT', 'pizzT', 2.2, 'cuerdas pizzicato pluck real')):
+        s, l = (notas(sub, pre + rf'_([A-G]#?)(\d)_v{v}_RR1') for v in (1, 2)); zs = []
+        for k in sorted(s):
+            x, y = abrir(s[k], seg), abrir(l[k], seg); fa = np.linspace(1, 0, int(.3 * SR)); x[:, -len(fa):] *= fa; y[:, -len(fa):] *= fa; zs.append([k, escribe(b, k, 's', x / np.abs(x).max() * .35), escribe(b, k, 'f', y / np.abs(y).max() * .7)])
+        R.append(dict(id='i-' + b, n=nom, t=tg, zonas=zs, fuerza=1, lic='vsco'))
+    return R
 if __name__ == '__main__':
     with ThreadPoolExecutor(3) as ex: INS = [i for i in ex.map(inst, LI) if i['zonas'] or print('sin notas', i['n'])]
-    (SAL / 'libreria.json').write_text(json.dumps(dict(sonidos=SON, instrumentos=INS, licencias=dict(vcsl='Versilian Community Sample Library, CC0', waiv='WaivOps EDM-HSE, Patchbanks, CC BY 4.0')), ensure_ascii=False, separators=(',', ':')))
+    INS += chelos()
+    (SAL / 'libreria.json').write_text(json.dumps(dict(sonidos=SON, instrumentos=INS, licencias=dict(vcsl='Versilian Community Sample Library, CC0', vsco='VSCO 2 Community Edition, Versilian Studios, CC0', waiv='WaivOps EDM-HSE, Patchbanks, CC BY 4.0')), ensure_ascii=False, separators=(',', ':')))
     print(len(SON), 'sonidos,', len(INS), 'instrumentos'); [print(i['n'], [z[0] for z in i['zonas']]) for i in INS]
