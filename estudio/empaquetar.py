@@ -2,7 +2,7 @@
 
     python estudio/empaquetar.py LIBRERIA SALIDA
 
-LIBRERIA es lo que dejó libreria.py. SALIDA queda con libreria.json y p/*.wav: cada tira es un WAV normal con
+LIBRERIA es lo que dejó libreria.py. SALIDA queda con libreria.json y p/*.flac (sin pérdida, un tercio del peso): cada tira tiene
 los sonidos uno atrás del otro, y "paq" dice en qué tira, cuadro y largo está cada uno.
 """
 import json, sys
@@ -10,7 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 import soundfile as sf, numpy as np
 
-TOPE = 6_000_000  # bytes por tira
+TOPE = 6_000_000  # bytes por tira, antes de comprimir
 de, a = map(Path, sys.argv[1:3]); (a / 'p').mkdir(parents=True, exist_ok=True); lib = json.loads((de / 'libreria.json').read_text())
 grupos = defaultdict(list)
 for s in lib['sonidos']: grupos[s['f'].split('/')[1].split('-')[0]].append(s['f'])
@@ -18,9 +18,9 @@ for i in lib['instrumentos']: grupos[i['id']] += [f for z in i['zonas'] for f in
 paq = {}
 def cerrar(nombre, canales, L):
     if not L: return
-    f = f'p/{nombre}-{canales}.wav'; p = 0
+    f = f'p/{nombre}-{canales}.flac'; p = 0
     for r, x in L: paq[r] = [f, p, len(x), canales]; p += len(x)
-    sf.write(a / f, np.concatenate([x for _, x in L]), 44100, subtype='PCM_16')
+    sf.write(a / f, np.concatenate([x for _, x in L]), 44100, format='FLAC', subtype='PCM_16', compression_level=1.0)
 for g, F in grupos.items():
     tiras = {1: [0, 0, []], 2: [0, 0, []]}
     for r in dict.fromkeys(F):

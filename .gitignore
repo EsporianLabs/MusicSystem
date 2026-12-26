@@ -6,3 +6,4 @@
 *.flac
 __pycache__/
 estudio/libreria/
+estudio/modelos/
