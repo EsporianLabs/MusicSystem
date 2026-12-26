@@ -54,7 +54,7 @@ El audio de la canción no se sube al repo: tiene derechos. Créditos de las mue
 
 ### Love Me (JMSN), 125 BPM
 
-Mismo motor y misma mesa. La voz va a 83,33 BPM (+3,5 %, sin cambiar el tono): cada pulso suyo dura un pulso y medio del club.
+Mismo motor de sonido, y una copia fija de la mesa (la de Deléctrico sigue cambiando). La voz va a 83,33 BPM (+3,5 %, sin cambiar el tono): cada pulso suyo dura un pulso y medio del club.
 
     pip install onnxruntime librosa pedalboard soundfile scipy numba pyloudnorm
     python remix/separar_voz.py "CANCION.mp3" "CARPETA"
@@ -62,4 +62,4 @@ Mismo motor y misma mesa. La voz va a 83,33 BPM (+3,5 %, sin cambiar el tono): c
     python remix/love_me.py "CARPETA" mesa       # solo la mesa, si cambio la mezcla
     python -m http.server -d CARPETA/mesa
 
-La mezcla de partida esta en `remix/mesa_love_me.js`. No necesita `rubberband` aparte: usa el que trae `ffmpeg`.
+La mezcla de partida esta en `remix/mesa_love_me/mezcla.js`. No necesita `rubberband` aparte: usa el que trae `ffmpeg`.

@@ -262,12 +262,6 @@ def main():
     (mesa / 'pistas.json').write_text(json.dumps(info, separators=(',', ':'), ensure_ascii=False)); armar_mesa(mesa)
 
 def armar_mesa(mesa):
-    """Usa la mesa de Delectrico tal cual y le cambia solo lo propio de este tema."""
-    O = AQUI / 'mesa'; shutil.copy(O / 'motor.js', mesa); shutil.copy(AQUI / 'mesa_love_me.js', mesa / 'mezcla.js')
-    def cambiar(f, pares):
-        t = (O / f).read_text()
-        for a, b in pares: assert a in t, f'{f}: no encuentro {a!r}'; t = t.replace(a, b)
-        (mesa / f).write_text(t)
-    cambiar('mesa.js', [("'mesa-delectrico-1'", "'mesa-love-me-1'"), ("0: 'Re menor (original)'", "0: 'Si bemol menor (original)'"), ('Mesa Deléctrico', 'Mesa Love Me'), ('Delectrico remix', 'Love Me remix')])
-    cambiar('index.html', [('Mesa Deléctrico', 'Mesa Love Me'), ('124 es el tempo', '125 es el tempo'), ('voz, guitarra, bajo y sintes', 'voz, bajo y sintes')])
+    """Copia la mesa de este tema. Es una copia fija de la de Delectrico: aquella sigue cambiando y su mezcla ya no es compatible con esta."""
+    for f in ('index.html', 'mesa.js', 'motor.js', 'mezcla.js'): shutil.copy(AQUI / 'mesa_love_me' / f, mesa)
 if __name__ == '__main__': armar_mesa(salida / 'mesa') if sys.argv[2:] == ['mesa'] else main()
