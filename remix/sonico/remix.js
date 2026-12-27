@@ -1,0 +1,11 @@
+/* El remix oficial como proyecto de Sónico: 17 pistas de audio con la misma mezcla que la mesa. */
+const SEC=[["Entrada",0],["Groove",16],["Verso",32],["Estribillo",48],["Break",56],["Sube",64],["Quiebre",68.5],["Drop 1",72],["Drop 1 con voz",88],["Percusión",104],["Puente",112],["Sube",128],["Drop 2",136],["Drop 2 con voz",144],["Final",160],["Salida",168]];
+async function armarRemix() { const plan = PLAN;  P = proyectoVacio('Deléctrico (Remix 124)', 124); P.tono = 7; P.escala = 'mayor';
+ const G = {}; for (const [k, n, c] of [['r', 'Ritmo', '#e0a050'], ['g', 'Guitarras', '#d9705f'], ['v', 'Voces', '#cfc060'], ['m', 'Música', '#5fa8c8']]) { G[k] = nuevaPista('grupo', n, { color: c }); }
+ const de = { kick: 'r', palmas: 'r', platillos: 'r', loop: 'r', golpes: 'r', redoble: 'r', guitarra: 'g', guitarra_dist: 'g', gtr_quiebre: 'g', voz: 'v', cortes: 'v', arpegio: 'm', sinte: 'm', colchon: 'm', piano: 'm' };
+ const env = P.pistas.filter(p => p.tipo == 'envio'), L = [], orden = ['r', 'bajo', 'g', 'v', 'm', 'efectos'];
+ const hacer = async q => { const t = nuevaPista('audio', q.n, { vol: dbFader(0), grupo: G[de[q.id]]?.id, color: G[de[q.id]]?.color || (q.id == 'bajo' ? '#c98a5a' : '#8d9aa5') });
+  for (const [i, c] of q.c.entries()) { const bl = await (await fetch(c.f)).blob(), s = await Banco.sumar(bl, `${q.n} ${i + 1}.flac`, { analizar: false, queda: 1, carpeta: 'Deléctrico' }); s.bpm = 124; s.cero = c.cero; const mono = Banco.buffer(s.id)?.numberOfChannels == 1; c.cortes.slice(1).forEach((f, k) => { const a = c.cortes[k], x = clipAudio(a, s, { modo: 'tiempo', dur: f - a, largo: 0, gan: mono ? 3.01 : 0 }); x.off = a - c.a; t.clips.push(x); }); } return t; };
+ for (const o of orden) { if (G[o]) { G[o].vol = dbFader(0); L.push(G[o]); } for (const q of plan) if (de[q.id] == o || q.id == o) L.push(await hacer(q)); }
+ P.pistas = [...L, ...env]; P.maestro.vol = dbFader(0); const k = nuevoFx('compresor', { umbral: -11.55, ratio: 1.8, ata: .03, rel: .2, gan: 2.75 }); k.p.knee = 10; P.maestro.fx = [k, nuevoFx('saturacion', { tipo: 'master', drive: 0, tono: 20000, sal: -1.21 })];
+ P.marcas = SEC.map(([n, b]) => ({ b: b * 4, n })); P.bucle = { on: false, a: 288, b: 352 }; await ponerProyecto(P); return [P.pistas.length, P.pistas.map(p => p.clips?.length).join(), finTema()]; }
