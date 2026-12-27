@@ -12,9 +12,9 @@
   <label class="cam" title="Tonalidad: resalta las notas que combinan y escribe las ideas"><select id="tono" aria-label="Nota"></select><select id="esc" aria-label="Escala"></select></label>
   <div class="gr" role="tablist"><button id="vArr" role="tab">Arreglo</button><button id="vSes" role="tab">Sesión</button></div>
   <div class="gr"><button id="bUn" title="Deshacer (Ctrl+Z)">↶</button><button id="bRe" title="Rehacer (Ctrl+Shift+Z)">↷</button></div>
-  <button id="bTec" title="Tocar con el teclado de la compu: A S D F… (K)">Teclado</button>
+  <button id="bTec" title="Elegir un instrumento y tocarlo con el teclado de la compu (K)">Tocar</button>
   <canvas id="vuM" width="120" height="22" title="Nivel general"></canvas><output id="lufs" title="Volumen percibido de los últimos 3 segundos. Club: −8 a −6. Streaming: −14">— LUFS</output>
-  <span class="esp"></span><button id="bAy" title="Ayuda">?</button><button id="bExp" class="fuerte">Exportar</button>
+  <span class="esp"></span><button id="bAy" title="Guía: cómo se hace cada cosa">Ayuda</button><button id="bExp" class="fuerte">Exportar</button>
 </header>
 <main id="cuerpo">
   <aside id="lib" aria-label="Librería"><div class="tabs" id="libT"></div><input id="busca" type="search" placeholder="Buscar: kick, dark, riser…" aria-label="Buscar en la librería"><div id="libL"></div><footer id="libF"></footer></aside>
@@ -22,10 +22,10 @@
     <div id="arr"><div id="herr"></div><div id="tl"><div id="cab"></div><div id="scr"><div id="reg"><canvas id="cReg"></canvas></div><div id="lienzo"><canvas id="cv"></canvas></div></div></div></div>
     <div id="ses" hidden></div>
     <div id="tira" title="Arrastrá para agrandar el panel de abajo"></div>
-    <div id="abajo"><div class="abB"><nav id="abT" class="tabs"></nav><output id="flu" title="Reproducción fluida: Sónico va mezclando el tema solo, en segundo plano. Cuando dice ✓, escuchar casi no usa procesador y no se corta aunque la compu esté ocupada. Si cambiás algo, ese pedazo se vuelve a mezclar"></output><span id="estado" role="status"></span></div><div id="abC"></div></div>
+    <div id="abajo"><div class="abB"><nav id="abT" class="tabs"></nav><output id="flu" title="Reproducción fluida: cada pista se graba sola en segundo plano, con sus efectos, para que escuchar casi no use procesador. Empieza por donde está el cursor. Si cambiás un efecto o una nota, solo esa pista se graba de nuevo"></output><span id="estado" role="status"></span></div><div id="abC"></div></div>
   </section>
 </main>
 <dialog id="dlg"></dialog><div id="menu" hidden></div><div id="aviso" role="status" hidden></div>
 <input id="fAud" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.aif,.aiff,.m4a" multiple hidden><input id="fCar" type="file" webkitdirectory multiple hidden><input id="fPro" type="file" accept=".zip" hidden>
-<script src="datos.js"></script><script src="motor.js"></script><script src="banco.js"></script><script src="fluido.js"></script><script src="estudio.js"></script><script src="arreglo.js"></script><script src="editor.js"></script><script src="cambiar.js"></script><script src="armado.js"></script><script src="mezcla.js"></script><script src="herramientas.js"></script><script src="ayuda.js"></script>
+<script src="datos.js"></script><script src="motor.js"></script><script src="banco.js"></script><script src="fluido.js"></script><script src="estudio.js"></script><script src="arreglo.js"></script><script src="editor.js"></script><script src="cambiar.js"></script><script src="armado.js"></script><script src="mezcla.js"></script><script src="herramientas.js"></script><script src="ayuda.js"></script><script src="tocar.js"></script><script src="guia.js"></script>
 </body></html>
