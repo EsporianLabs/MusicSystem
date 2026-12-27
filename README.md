@@ -46,6 +46,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
     git clone https://github.com/sgossner/VCSL && git clone https://github.com/patchbanks/WaivOps-EDM-HSE
     python estudio/libreria.py VCSL WaivOps-EDM-HSE LIBRERIA       # arma los sonidos
     python estudio/empaquetar.py LIBRERIA estudio/libreria         # los junta en pocas tiras
+    python estudio/instrumentos.py FUENTES estudio/libreria       # suma guitarras, vientos y cuerdas (qué clonar: arriba en el archivo)
     python estudio/modelo.py estudio/modelos nmp.onnx             # separador y pasador a notas (nmp.onnx viene en basic-pitch)
     cp ort-wasm-simd-threaded.asyncify.wasm estudio/modelos/ort.bin   # de onnxruntime-web 1.31.1, carpeta dist
     python -m http.server -d estudio                               # abrir localhost:8000
@@ -55,19 +56,22 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 - `trabajador.js`: estirar, medir tempo y tonalidad, masterizar y escribir archivos, sin trabar la pantalla.
 - `cambiar.js`: probar otros bombos, palmas o platillos sobre el tema, con recomendaciones. Si la pista es audio
   encuentra los golpes y la pasa a batería; el original vuelve con un click.
+- `instrumentos.js`: cambiarle el instrumento a cualquier pista, con recomendaciones según lo que toca, volumen parejo y
+  octava acomodada. Si la pista es audio, primero la pasa a notas; el original vuelve con un click.
 - `herramientas.js`: de una canción o de las pistas del tema saca riffs, frases, golpes, notas sueltas y efectos, y pasa
   un riff a otro instrumento. `separador.js`: el proceso que separa y escucha notas en la compu de quien lo usa, con la
   placa de video si hay. `ayuda.js`: explicaciones al pasar el mouse y arreglos de un click para la revisión.
 - `fluido.js`: graba cada pista en segundo plano, con sus efectos y de a 4 compases, para que escuchar casi no use
   procesador. Volumen, paneo, mudo y solo siguen en vivo; si cambia un efecto o una nota, solo esa pista vuelve al motor en
   vivo hasta que se graba de nuevo. Los tramos quedan en el disco del navegador. Al exportar no interviene.
+- `mover.js`: automatizar cualquier perilla con dibujos listos y el mapa del Espacio 3D (el efecto está en `motor.js`).
 - `tocar.js`: tocar un instrumento con el teclado de la compu, el mouse o MIDI, con acordes, notas que combinan e ideas por
   género. `guia.js`: la guía de uso, con buscador.
 - `estudio.js`, `arreglo.js`, `editor.js`, `mezcla.js`, `armado.js`: la pantalla. `datos.js`: sonidos, baterías, ritmos.
 
 Los loops de WaivOps son CC BY 4.0: hay que nombrarlos al publicar un tema que los use. VCSL y los chelos de
 VSCO 2 Community Edition son dominio público: `git clone https://github.com/sgossner/VSCO-2-CE` y su carpeta como cuarto
-argumento de `libreria.py`. Demucs y ONNX Runtime son MIT; Basic Pitch, Apache 2.0.
+argumento de `libreria.py`. Las guitarras y el bajo son de FreePats y la flauta de bambú de Simone Piervergili, también CC0. Demucs y ONNX Runtime son MIT; Basic Pitch, Apache 2.0.
 
 ## Remixes
 

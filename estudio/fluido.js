@@ -47,7 +47,7 @@ const Fluido = {
     if (!this.on || !this.K.size) return true; clearTimeout(this.r); await Disco.abrir(); this.ventana(); await new Promise(r => setTimeout(r, this.pide.size ? 120 : 0)); const [n0] = this.falta(b); if (!this.pesa(b)) { this.seguir(); return true; }
     const yo = this.espera = {}, t = performance.now(), cu = cursor; this.apuro = true; this.seguir(); try { while (this.espera === yo) { const [n] = this.falta(b); $('estado').textContent = `Preparando el sonido: ${n0 - Math.min(n, n0)} de ${n0}`; if (!n || performance.now() - t > 25000) return true; await new Promise(r => setTimeout(r, 80)); this.ventana(); this.seguir(); } return false; } finally { this.apuro = false; if (this.espera === yo) this.espera = null; $('estado').textContent = ''; }
   },
-  costo: p => (p.inst?.tipo == 'sinte' ? 4 + +(p.inst.p.voces || 1) : p.inst ? 3 : 1) + (p.fx || []).reduce((s, f) => s + (f.on ? ({ saturacion: 3, calidez: 3, reverb: 3, compresor: 2, coro: 2 })[f.tipo] || .5 : 0), 0),
+  costo: p => (p.inst?.tipo == 'sinte' ? 4 + +(p.inst.p.voces || 1) : p.inst ? 3 : 1) + (p.fx || []).reduce((s, f) => s + (f.on ? ({ saturacion: 3, calidez: 3, reverb: 3, espacio: 4, compresor: 2, coro: 2 })[f.tipo] || .5 : 0), 0),
   seguir() {
     if (!this.on || this.pausa || !P || document.hidden && !M?.sonando) return; const nu = navigator.hardwareConcurrency || 2, max = (nu >= 6 ? 3 : nu >= 4 ? 2 : 1) + (this.apuro && nu >= 4 ? 1 : 0), act = Math.floor(pulsoAhora() / TR), oc = new Set([...this.van].flatMap(v => v.K));
     while (this.van.size < max) {

@@ -38,7 +38,7 @@ UI.notasDe = k => {
 const gradoE = g => gradoNota(g, TOC.oct, ESCALAS[P.escala] || ESCALAS.menor);
 function tocarAcorde(g) { const N = acorde(g); TOC.notas = N; TOC.ult = ((g % 7) + 7) % 7; pintarAcordes(); return N; }
 /* ---------- instrumento ---------- */
-function todosInst() { const M_ = {}, pon = (g, n, f, o) => (M_[g] ||= []).push([n, f, o]); for (const i of Banco.lib.instrumentos) pon('Grabados nota por nota', i.n, () => instGrab(i), limita(4, Math.ceil(i.zonas[0][0] / 12) - 1, Math.floor(i.zonas.at(-1)[0] / 12) - 1)); for (const s of SONIDOS) pon(s.c, s.n, () => instSinte(s), s.c == 'Bajos' ? 1 : s.c == 'Colchones' ? 3 : 4); for (const k of KITS) pon('Baterías', 'Batería ' + k.n, () => instBat(k), 4); for (const m of MIOS) pon('Mis instrumentos', m.n, () => JSON.parse(JSON.stringify(m.inst)), 4); return M_; }
+function todosInst() { const M_ = {}, pon = (g, n, f, o) => (M_[g] ||= []).push([n, f, o]); for (const i of Banco.lib.instrumentos) pon(i.c || 'Grabados nota por nota', i.n, () => instGrab(i), limita(4, Math.ceil(i.zonas[0][0] / 12) - 1, Math.floor(i.zonas.at(-1)[0] / 12) - 1)); for (const s of SONIDOS) pon(s.c, s.n, () => instSinte(s), s.c == 'Bajos' ? 1 : s.c == 'Colchones' ? 3 : 4); for (const k of KITS) pon('Baterías', 'Batería ' + k.n, () => instBat(k), 4); for (const m of MIOS) pon('Mis instrumentos', m.n, () => JSON.parse(JSON.stringify(m.inst)), 4); return M_; }
 function buscarInst(n) { const T = Object.values(todosInst()).flat(); return T.find(x => x[0] == n) || T.find(x => x[0].startsWith(n)); }
 /** Pone el instrumento en “Mi teclado”: una pista aparte, para no cambiarle el sonido a nada del tema. Si ya grabaste ahí, abre otra. */
 async function elegirInst(x) {
