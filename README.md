@@ -59,6 +59,8 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 - `herramientas.js`: de una canción o de las pistas del tema saca riffs, frases, golpes, notas sueltas y efectos, y pasa
   un riff a otro instrumento. `separador.js`: el proceso que separa y escucha notas en la compu de quien lo usa, con la
   placa de video si hay. `ayuda.js`: explicaciones al pasar el mouse y arreglos de un click para la revisión.
+- `fluido.js`: mezcla el tema en segundo plano, de a 4 compases, para que escuchar casi no use procesador; lo que se
+  cambia vuelve al motor en vivo hasta que se mezcla de nuevo. Al exportar no interviene.
 - `estudio.js`, `arreglo.js`, `editor.js`, `mezcla.js`, `armado.js`: la pantalla. `datos.js`: sonidos, baterías, ritmos.
 
 Los loops de WaivOps son CC BY 4.0: hay que nombrarlos al publicar un tema que los use. VCSL y los chelos de

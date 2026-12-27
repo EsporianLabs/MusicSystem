@@ -7,7 +7,7 @@
 <header id="barra">
   <button id="bProy" class="nom" title="Proyectos, guardar, abrir"><span id="nomP">Sónico</span> ▾</button>
   <div class="gr"><button id="bIni" title="Ir al principio (Inicio)">⏮</button><button id="bPlay" title="Tocar o parar (barra espaciadora)">▶</button><button id="bRec" title="Grabar en la pista armada (R)">●</button><button id="bBuc" title="Repetir el tramo marcado en la regla (L)">⟲</button><button id="bMet" title="Metrónomo">♩</button></div>
-  <output id="pos" title="Compás · tiempo · semicorchea">1 · 1 · 1</output>
+  <div id="tiempo"><div title="Minutos y segundos: por dónde vas / cuánto dura el tema"><output id="seg">0:00,0</output> <span id="segT">/ 0:00</span></div><output id="pos" title="Compás · tiempo · semicorchea">1 · 1 · 1</output></div>
   <label class="cam" title="Tempo del proyecto. Las canciones importadas se adaptan solas"><input id="bpm" type="number" min="50" max="220" step="0.01"> BPM</label><button id="bTap" title="Tocá varias veces al ritmo">Tap</button>
   <label class="cam" title="Tonalidad: resalta las notas que combinan y escribe las ideas"><select id="tono" aria-label="Nota"></select><select id="esc" aria-label="Escala"></select></label>
   <div class="gr" role="tablist"><button id="vArr" role="tab">Arreglo</button><button id="vSes" role="tab">Sesión</button></div>
@@ -22,10 +22,10 @@
     <div id="arr"><div id="herr"></div><div id="tl"><div id="cab"></div><div id="scr"><div id="reg"><canvas id="cReg"></canvas></div><div id="lienzo"><canvas id="cv"></canvas></div></div></div></div>
     <div id="ses" hidden></div>
     <div id="tira" title="Arrastrá para agrandar el panel de abajo"></div>
-    <div id="abajo"><div class="abB"><nav id="abT" class="tabs"></nav><span id="estado" role="status"></span></div><div id="abC"></div></div>
+    <div id="abajo"><div class="abB"><nav id="abT" class="tabs"></nav><output id="flu" title="Reproducción fluida: Sónico va mezclando el tema solo, en segundo plano. Cuando dice ✓, escuchar casi no usa procesador y no se corta aunque la compu esté ocupada. Si cambiás algo, ese pedazo se vuelve a mezclar"></output><span id="estado" role="status"></span></div><div id="abC"></div></div>
   </section>
 </main>
 <dialog id="dlg"></dialog><div id="menu" hidden></div><div id="aviso" role="status" hidden></div>
 <input id="fAud" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.aif,.aiff,.m4a" multiple hidden><input id="fCar" type="file" webkitdirectory multiple hidden><input id="fPro" type="file" accept=".zip" hidden>
-<script src="datos.js"></script><script src="motor.js"></script><script src="banco.js"></script><script src="estudio.js"></script><script src="arreglo.js"></script><script src="editor.js"></script><script src="cambiar.js"></script><script src="armado.js"></script><script src="mezcla.js"></script><script src="herramientas.js"></script><script src="ayuda.js"></script>
+<script src="datos.js"></script><script src="motor.js"></script><script src="banco.js"></script><script src="fluido.js"></script><script src="estudio.js"></script><script src="arreglo.js"></script><script src="editor.js"></script><script src="cambiar.js"></script><script src="armado.js"></script><script src="mezcla.js"></script><script src="herramientas.js"></script><script src="ayuda.js"></script>
 </body></html>
