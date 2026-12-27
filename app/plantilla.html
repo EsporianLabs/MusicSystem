@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ordenador de música</title>
+<style>
+:root{--bg:#14171a;--panel:#1d2226;--line:#333a40;--txt:#eef1ee;--dim:#9aa5a8;--ok:#8fd694;
+ --c1:#6fb7d6;--c2:#9fc36a;--c3:#f0703c;--c4:#e8bf45;--c5:#c79be0;--c6:#e58aa5;--c7:#7fd0bd;--c8:#c9b79a;--c9:#b0b8c0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:22px;margin:0}h2{font-size:18px;margin:0 0 10px}p{margin:0 0 12px;max-width:68ch}.dim{color:var(--dim)}
+button{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 16px;cursor:pointer}
+button:hover{border-color:var(--dim)}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--txt);color:var(--bg);border-color:var(--txt);font-weight:600}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:26px}
+#inicio{padding:6vh 0}#inicio h2{font-size:34px;line-height:1.15;max-width:18ch;margin-bottom:16px}
+#inicio ol{padding-left:22px;margin:0 0 24px;max-width:62ch}
+.deck{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px}
+.top{display:flex;gap:24px;justify-content:space-between;align-items:flex-start}
+#titulo{font-size:26px;line-height:1.2;font-weight:600;overflow-wrap:anywhere;margin:0 0 6px}
+#bpm{font-size:46px;line-height:1;font-variant-numeric:tabular-nums;font-weight:300;text-align:right;white-space:nowrap}
+#bpm small{display:block;font-size:13px;color:var(--dim);margin-top:4px}
+audio{width:100%;margin:18px 0 8px}
+.salto{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.salto button{padding:6px 12px;font-size:14px}
+#destinos{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.dest{text-align:left;border-left:6px solid var(--c);padding:14px;min-height:64px}
+.dest b{display:inline-block;min-width:1.3em;color:var(--c)}.dest.sug{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--panel))}
+.dest i{display:block;font-style:normal;font-size:13px;color:var(--dim)}
+.otras{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.barra{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:28px 0 12px}
+.barra select{font:inherit;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:9px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:400;font-size:14px;color:var(--dim)}td:nth-child(2){font-variant-numeric:tabular-nums;white-space:nowrap}
+tr[data-i]{cursor:pointer}tr[data-i]:hover{background:var(--panel)}tr.act{background:var(--panel)}
+td button{background:none;border:0;padding:0;text-align:left;overflow-wrap:anywhere}
+.pt{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:8px}
+details{border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer}
+#nombres input{font:inherit;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;max-width:340px;margin:0 0 8px;display:block}
+#tiempos{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:4px 28px;margin-top:26px}
+#tiempos div{border-top:3px solid var(--c);padding:12px 0}#tiempos strong{display:block;font-size:26px;font-weight:600;line-height:1.3}#tiempos span{display:block;color:var(--dim);font-size:15px}
+#aviso{border-left:4px solid var(--ok);background:var(--panel);padding:12px 16px;margin-bottom:20px;white-space:pre-line}#aviso.mal{border-color:var(--c3)}
+@media(max-width:600px){.top{flex-direction:column;gap:12px}#bpm{text-align:left}}
+</style></head><body><main>
+<header><h1>Ordenador de música</h1><div id="estado" class="dim" aria-live="polite"></div></header>
+<div id="aviso" role="status" hidden></div>
+<section id="inicio">
+ <h2>Escuchá, elegí la carpeta, listo.</h2>
+ <ol><li>Elegís la carpeta donde MediaHuman deja la música.</li><li>Cada tema suena y vos tocás a dónde va.</li><li>Se arman las carpetas y las playlists para Rekordbox.</li></ol>
+ <p class="dim">Tus archivos originales no se mueven ni se borran: se copian. Nada sale de tu computadora.</p>
+ <button class="main" id="abrir">Elegir carpeta de música</button>
+</section>
+<section id="trabajo" hidden>
+ <div class="deck" id="deck">
+  <div class="top"><div><p id="titulo"></p><div id="info" class="dim"></div></div><div id="bpm"></div></div>
+  <audio id="audio" controls></audio>
+  <div class="salto"><button data-s="-15">−15 s</button><button data-s="30">+30 s</button><button data-p="0">Principio</button><button data-p=".5">Mitad</button><button data-p=".8">Final</button></div>
+  <div id="destinos"></div>
+  <div class="otras"><button id="no">No la quiero (X)</button><button id="luego">Decidir después (S)</button></div>
+ </div>
+ <div id="tiempos"></div>
+ <div class="barra"><select id="filtro" aria-label="Qué temas mostrar"></select>
+  <div class="otras" style="margin:0"><button id="aceptar">Usar todas las sugerencias</button><button class="main" id="crear">Crear carpetas</button></div></div>
+ <div class="scroll"><table><thead><tr><th>Tema</th><th>BPM</th><th>Carpeta</th></tr></thead><tbody id="lista"></tbody></table></div>
+ <details style="margin-top:24px"><summary>Cambiar los nombres de las carpetas</summary><div id="nombres" style="padding-top:12px"></div><button id="mas">Agregar carpeta</button></details>
+ <details id="rb"><summary>Pasar a Rekordbox y al pendrive</summary><ol>
+  <li>En Rekordbox, arriba a la izquierda, elegí el modo <b>EXPORT</b>.</li>
+  <li>Archivo &gt; Importar &gt; Importar lista de reproducción. Elegí los archivos <b>.m3u8</b> de la carpeta "Musica ordenada".</li>
+  <li>Seleccioná todos los temas, clic derecho, <b>Analizar pista</b>. Esperá a que termine.</li>
+  <li>Enchufá el pendrive, en <b>FAT32</b>. Clic derecho en cada playlist &gt; Exportar lista de reproducción &gt; tu pendrive.</li>
+  <li>Expulsalo desde Rekordbox antes de sacarlo.</li></ol></details>
+</section></main>
+<script>
+const CONOCIDOS=/*CONOCIDOS*/[];
+const SALIDA='Musica ordenada',MEMORIA='ordenador.json',AUDIO=/\.(mp3|m4a|wav|aiff?|flac|ogg|opus)$/i;
+const $=id=>document.getElementById(id);
+let raiz,salida,temas=[],act=-1,url,guardando=Promise.resolve();
+const CUATRO=['1 - Tranqui','2 - Medio','3 - Picante','4 - Indie dance'];
+let carpetas=['1 - After (indie dance, melodic, house)','2 - Bien arriba (trance, techno)'];
+let mapa=[0,0,1,0]; /* de las 4 energías de las listas a las carpetas de arriba */
+const palabras=t=>new Set(t.normalize('NFKD').replace(/[\u0300-\u036f']/g,'').toLowerCase().match(/[a-z0-9]+/g)||[]);
+const parecido=(a,b)=>{let n=0;for(const x of a)if(b.has(x))n++;return n/(a.size+b.size-n||1)};
+const conocidos=CONOCIDOS.map(([c,...f])=>[c,f.map(palabras)]);
+const color=i=>`var(--c${i%9+1})`;
+function aviso(t,mal){const a=$('aviso');a.hidden=!t;a.textContent=t;a.className=mal?'mal':''}
+
+/* BPM: energía de graves y total, autocorrelación y puntaje por múltiplos del pulso */
+function calcularBpm(x,sr){
+ const hop=64,fps=sr/hop,n=Math.floor(x.length/hop),e=new Float32Array(n);let lp=0,p1=0,p2=0;const k=1-Math.exp(-2*Math.PI*150/sr);
+ for(let i=0;i<n;i++){let a=0,b=0;for(let j=0;j<hop;j++){const v=x[i*hop+j];lp+=k*(v-lp);a+=lp*lp;b+=v*v}
+  const l1=Math.log(1e-4+a/hop),l2=Math.log(1e-4+b/hop);e[i]=i?Math.max(0,l1-p1)*2+Math.max(0,l2-p2):0;p1=l1;p2=l2}
+ let m=0;for(const v of e)m+=v;m/=n;for(let i=0;i<n;i++)e[i]-=m;
+ const max=Math.min(n-1,Math.ceil(fps*60/80*16)+2),ac=new Float32Array(max+1);
+ for(let l=0;l<=max;l++){let s=0;for(let i=l;i<n;i++)s+=e[i]*e[i-l];ac[l]=s/(n-l)}
+ if(!(ac[0]>1e-6))return null;
+ let mejor=0,bpm=null;
+ for(let b=85;b<=175;b+=.1){const lag=fps*60/b;let s=0,w=0;for(const k of[1,2,4,8,16]){const q=lag*k;if(q>=max)continue;const i=Math.floor(q),f=q-i;s+=ac[i]*(1-f)+ac[i+1]*f;w++}
+  s=s/w*Math.exp(-.5*(Math.log2(b/130)/.55)**2);if(s>mejor){mejor=s;bpm=b}}
+ return bpm&&Math.round(bpm*10)/10}
+async function analizar(t){
+ if(t.bpm!==undefined)return;
+ try{const f=await t.h.getFile(),ctx=new OfflineAudioContext(1,1,11025),a=await ctx.decodeAudioData(await f.arrayBuffer());
+  t.dur=a.duration;const largo=Math.min(a.length,11025*60),ini=Math.floor((a.length-largo)*.45),c=a.getChannelData(0).subarray(ini,ini+largo);
+  await new Promise(r=>setTimeout(r));t.bpm=calcularBpm(c,11025)}
+ catch(e){t.bpm=null;t.roto=true}
+ sugerir(t)}
+function sugerir(t){
+ const p=palabras(t.nombre.replace(AUDIO,''));let mejor=.6,c=null;
+ for(const[k,fs]of conocidos)for(const f of fs){const s=parecido(p,f);if(s>=mejor){mejor=s+1e-6;c=k}}
+ t.motivo=c!=null?'está en tu lista':t.bpm?'por BPM':'';
+ if(c==null&&t.bpm)c=t.bpm<122?0:t.bpm<132?1:2;
+ if(c!=null)c=mapa[c];
+ t.sug=c!=null&&c<carpetas.length?c:null}
+
+async function recorrer(dir,ruta,prof){for await(const[n,h]of dir.entries()){
+ if(h.kind==='directory'){if(prof<4&&!(prof===0&&n===SALIDA))await recorrer(h,ruta+n+'/',prof+1)}
+ else if(AUDIO.test(n)&&!n.startsWith('._'))temas.push({h,nombre:n,id:ruta+n})}}
+async function abrir(){
+ if(!window.showDirectoryPicker){aviso('Este navegador no puede abrir carpetas. Abrí este archivo con Chrome o Edge en la computadora.',1);return}
+ try{raiz=await showDirectoryPicker({id:'musica',mode:'readwrite'})}catch(e){if(e.name!=='AbortError')aviso('No se pudo abrir esa carpeta: '+e.message,1);return}
+ aviso('');$('estado').textContent='Leyendo la carpeta…';temas=[];
+ try{salida=await raiz.getDirectoryHandle(SALIDA,{create:true});await recorrer(raiz,'',0)}catch(e){aviso('No se pudo leer la carpeta: '+e.message,1);return}
+ if(!temas.length){$('estado').textContent='';aviso('No encontré música en esa carpeta. Fijate en MediaHuman en qué carpeta guarda y elegí esa.',1);return}
+ temas.sort((a,b)=>a.nombre.localeCompare(b.nombre));
+ try{const m=JSON.parse(await(await(await salida.getFileHandle(MEMORIA)).getFile()).text());
+  /* avances guardados con la versión de 4 carpetas: se pasan a las 2 nuevas, salvo que les hayas cambiado el nombre */
+  let conv=d=>d;if(m.v===2){carpetas=m.carpetas;mapa=m.mapa}else if(m.carpetas.join()===CUATRO.join())conv=d=>d>=0?mapa[d]:d;else{carpetas=m.carpetas;mapa=[0,1,2,3]}
+  for(const t of temas){const g=m.temas[t.id];if(g){t.dec=conv(g.dec);t.bpm=g.bpm;t.dur=g.dur;t.roto=g.roto}}}catch(e){if(e.name!=='NotFoundError')aviso('No pude leer lo que habías decidido antes. Empezamos de cero.',1)}
+ temas.forEach(t=>{if(t.bpm!==undefined)sugerir(t)});
+ $('inicio').hidden=true;$('trabajo').hidden=false;pintarNombres();siguiente(-1);
+ let n=0;for(const t of temas){await analizar(t);n++;if(t===temas[act])pintarDeck();const f=document.querySelector(`tr[data-i="${temas.indexOf(t)}"]`);if(f)f.replaceWith(fila(t));resumen(n);if(n%20===0)guardar()}
+ resumen();guardar()}
+function resumen(n){const d=temas.filter(t=>t.dec!==undefined).length;
+ if(n!==undefined)resumen.n=n;const a=resumen.n&&resumen.n<temas.length?` · midiendo BPM ${resumen.n} de ${temas.length}`:'';
+ pintarTiempos();$('estado').textContent=`${d} de ${temas.length} decididos${a}`}
+const horas=s=>{const m=Math.round(s/60),h=Math.floor(m/60);return h?`${h} h ${m%60} min`:`${m} min`};
+function pintarTiempos(){$('tiempos').replaceChildren(...carpetas.map((c,i)=>{const d=document.createElement('div');d.style.setProperty('--c',color(i));
+  const si=temas.filter(t=>t.dec===i),sug=temas.filter(t=>t.dec===undefined&&t.sug===i),seg=l=>l.reduce((a,t)=>a+(t.dur||0),0);
+  /* mezclando, cada tema se pisa con el siguiente cerca de 1 minuto */
+  const mezcla=l=>Math.max(0,seg(l)-60*Math.max(0,l.length-1)),n=l=>`${l.length} ${l.length===1?'tema':'temas'}`;
+  const linea=(tag,x)=>{const e=document.createElement(tag);e.textContent=x;d.append(e)};
+  linea('span',c.replace(/^\d+\s*-\s*/,''));linea('strong',si.length?`${n(si)}, ${horas(mezcla(si))}`:'Todavía ninguno');
+  if(si.length)linea('span',`Tiempo mezclando. Enteros duran ${horas(seg(si))}.`);
+  if(sug.length)linea('span',`Sumando los sugeridos: ${n([...si,...sug])}, ${horas(mezcla([...si,...sug]))}`);return d}))}
+function guardar(){return guardando=guardando.then(async()=>{const o={};for(const t of temas)o[t.id]={dec:t.dec,bpm:t.bpm,dur:t.dur,roto:t.roto};
+ await escribir(salida,MEMORIA,JSON.stringify({v:2,carpetas,mapa,temas:o}))}).catch(e=>aviso('No pude guardar el avance: '+e.message,1))}
+async function escribir(dir,n,datos){const w=await(await dir.getFileHandle(n,{create:true})).createWritable();try{await w.write(datos);await w.close()}catch(e){await w.abort().catch(()=>{});throw e}}
+
+async function mostrar(i,sonar){act=i;const t=temas[i],a=$('audio');$('deck').hidden=!t;if(!t)return;pintarDeck();
+ document.querySelectorAll('tr.act').forEach(x=>x.classList.remove('act'));document.querySelector(`tr[data-i="${i}"]`)?.classList.add('act');
+ try{const f=await t.h.getFile();if(act!==i)return;if(url)URL.revokeObjectURL(url);a.src=url=URL.createObjectURL(f);if(sonar){a.onloadedmetadata=()=>{a.currentTime=a.duration*.3};a.play().catch(()=>{})}else a.onloadedmetadata=null}
+ catch(e){aviso('No pude abrir "'+t.nombre+'". ¿Se movió o se borró?',1)}}
+function pintarDeck(){const t=temas[act];if(!t)return;$('titulo').textContent=t.nombre.replace(AUDIO,'');
+ $('info').textContent=t.roto?'No pude medir este archivo. Puede estar dañado: escuchalo antes de llevarlo.':t.dur?`Dura ${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}`:'';
+ $('bpm').innerHTML=(t.bpm?Math.round(t.bpm):t.bpm===undefined?'…':'–')+'<small>BPM aprox.</small>';
+ $('destinos').replaceChildren(...carpetas.map((c,i)=>{const b=document.createElement('button');b.className='dest'+(t.sug===i?' sug':'');b.style.setProperty('--c',color(i));
+  const n=document.createElement('b');n.textContent=i+1;b.append(n,c.replace(/^\d+\s*-\s*/,''));
+  const s=document.createElement('i');s.textContent=t.dec===i?'Elegida':t.sug===i?'Sugerida, '+t.motivo:'';b.append(s);b.onclick=()=>decidir(i);return b}))}
+function decidir(d){if(act<0)return;temas[act].dec=d;guardar();const i=act;pintarLista();siguiente(i,true)}
+function siguiente(i,sonar){for(let k=1;k<=temas.length;k++){const j=(i+k+temas.length)%temas.length;if(temas[j].dec===undefined&&j!==i){mostrar(j,sonar);pintarLista();return}}
+ if(temas.every(t=>t.dec!==undefined)){$('audio').pause();mostrar(-1);pintarLista();aviso('Decidiste todos los temas. Tocá "Crear carpetas".')}else pintarLista()}
+function fila(t){const i=temas.indexOf(t),r=document.createElement('tr');r.dataset.i=i;if(i===act)r.className='act';
+ const a=r.insertCell(),b=document.createElement('button');b.textContent=t.nombre.replace(AUDIO,'');a.append(b);
+ r.insertCell().textContent=t.bpm?Math.round(t.bpm):t.bpm===undefined?'…':'–';const c=r.insertCell();
+ const k=t.dec!==undefined?t.dec:t.sug;if(k>=0&&k!=null){const p=document.createElement('span');p.className='pt';p.style.setProperty('--c',color(k));c.append(p)}
+ c.append(t.dec===-1?'No la quiero':t.dec!==undefined?carpetas[t.dec]:t.sug!=null?carpetas[t.sug]+' (sugerida)':'Sin decidir');if(t.dec===undefined)c.className='dim';
+ r.onclick=()=>{mostrar(i,true);$('deck').scrollIntoView({block:'nearest'})};return r}
+function pintarLista(){const v=$('filtro').value||'todo';
+ $('filtro').replaceChildren(...[['todo','Todos los temas'],['pend','Sin decidir'],...carpetas.map((c,i)=>[i,c]),[-1,'No la quiero']].map(([k,n])=>{const o=new Option(`${n} (${temas.filter(t=>pasa(t,String(k))).length})`,k);o.selected=String(k)===v;return o}));
+ $('lista').replaceChildren(...temas.filter(t=>pasa(t,v)).map(fila));resumen()}
+const pasa=(t,v)=>v==='todo'||(v==='pend'?t.dec===undefined:String(t.dec)===v);
+function pintarNombres(){$('nombres').replaceChildren(...carpetas.map((c,i)=>{const e=document.createElement('input');e.value=c;e.setAttribute('aria-label','Carpeta '+(i+1));
+ e.onchange=()=>{const v=e.value.replace(/[\\/:*?"<>|]/g,'').trim().replace(/\.+$/,'');if(!v||carpetas.some((x,j)=>j!==i&&x.toLowerCase()===v.toLowerCase())){e.value=carpetas[i];return}carpetas[i]=e.value=v;guardar();pintarDeck();pintarLista()};return e}));$('mas').hidden=carpetas.length>8}
+
+async function tamano(dir,n){try{return(await(await dir.getFileHandle(n)).getFile()).size}catch(e){if(e.name==='NotFoundError')return null;throw e}}
+async function crear(){
+ const van=temas.filter(t=>t.dec!==undefined);if(!van.length){aviso('Todavía no elegiste carpeta para ningún tema.',1);return}
+ $('crear').disabled=true;let nuevos=0,ya=0;const fallas=[],usados=new Set(),porCarpeta=carpetas.map(()=>[]);
+ try{const dirs=[];for(const c of carpetas)dirs.push(await salida.getDirectoryHandle(c,{create:true}));
+  for(const[i,t]of van.entries()){aviso(`Copiando ${i+1} de ${van.length}…`);
+   try{const f=await t.h.getFile();let n=t.nombre;
+    for(let k=2;usados.has(n.toLowerCase());k++)n=t.nombre.replace(/(\.\w+)$/,` (${k})$1`);usados.add(n.toLowerCase());
+    if(t.dec>=0){if(await tamano(dirs[t.dec],n)===f.size)ya++;else{await escribir(dirs[t.dec],n,f);nuevos++}porCarpeta[t.dec].push([t,n])}
+    /* si cambiaste de idea, saca la copia vieja (el original sigue en su lugar) */
+    for(let d=0;d<dirs.length;d++)if(d!==t.dec&&await tamano(dirs[d],n)===f.size)await dirs[d].removeEntry(n)
+   }catch(e){fallas.push(t.nombre+': '+e.message)}}
+  for(const[i,l]of porCarpeta.entries())if(l.length){l.sort((a,b)=>(a[0].bpm||0)-(b[0].bpm||0));
+   await escribir(salida,carpetas[i]+'.m3u8','#EXTM3U\r\n'+l.map(([t,n])=>`#EXTINF:${Math.round(t.dur||-1)},${n.replace(AUDIO,'')}\r\n${carpetas[i]}\\${n}\r\n`.replaceAll('\\',/Mac/.test(navigator.platform)?'/':'\\')).join(''))}
+  await guardar();$('rb').open=true;
+  aviso(`Listo. Temas copiados: ${nuevos}${ya?`. Ya estaban: ${ya}`:''}. Están en la carpeta "${SALIDA}", adentro de la que elegiste.`+(fallas.length?`\nNo pude copiar ${fallas.length}:\n${fallas.join('\n')}`:'')+'\nSeguí con los pasos de Rekordbox, al final de esta página.',fallas.length)
+ }catch(e){aviso('Se cortó la copia: '+e.message+'\nTus originales están intactos. Probá de nuevo.',1)}
+ $('crear').disabled=false;$('aviso').scrollIntoView({block:'center'})}
+
+$('abrir').onclick=abrir;$('crear').onclick=crear;$('no').onclick=()=>decidir(-1);$('luego').onclick=()=>siguiente(act,true);$('filtro').onchange=pintarLista;
+$('aceptar').onclick=()=>{let n=0;for(const t of temas)if(t.dec===undefined&&t.sug!=null){t.dec=t.sug;n++}guardar();siguiente(act);aviso(`Acepté ${n} sugerencias. Podés cambiar cualquiera desde la lista.`)};
+$('mas').onclick=()=>{let k=carpetas.length+1;while(carpetas.includes(k+' - Nueva'))k++;carpetas.push(k+' - Nueva');guardar();pintarNombres();pintarDeck();pintarLista()};
+document.querySelectorAll('.salto button').forEach(b=>b.onclick=()=>{const a=$('audio');if(!a.duration)return;a.currentTime=b.dataset.s?Math.max(0,Math.min(a.duration-1,a.currentTime+ +b.dataset.s)):a.duration*b.dataset.p;a.play().catch(()=>{})});
+addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||e.repeat||act<0)return;const k=+e.key;
+ if(k>=1&&k<=carpetas.length)decidir(k-1);else if(/^x$/i.test(e.key))decidir(-1);else if(/^s$/i.test(e.key))siguiente(act,true);
+ else if(e.key===' '&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='AUDIO'){e.preventDefault();const a=$('audio');a.paused?a.play().catch(()=>{}):a.pause()}});
+</script></body></html>
