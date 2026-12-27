@@ -14,7 +14,7 @@ function nuevaPista(tipo, n, o = {}) {
   const k = P ? P.pistas.filter(p => p.tipo != 'envio').length : 0, p = { id: uid(), tipo, n, color: COLORES[k % COLORES.length], vol: CTL_PISTA.vol[3], pan: 0, envA: 0, envB: 0, mudo: false, solo: false, clips: [], celdas: {}, fx: [], auto: {}, alto: 64, ...o };
   if (tipo == 'notas' && !p.inst) p.inst = instSinte(SONIDOS[8]); return p;
 }
-const instSinte = s => ({ tipo: 'sinte', sonido: s.n, p: { ...s.p } }), instBat = k => ({ tipo: 'bateria', sonido: k.n, p: defecto(INSTR.bateria.p), pads: k.pads.map(x => ({ ...x })) }), instGrab = i => ({ tipo: 'muestras', sonido: i.n, instr: i.id, zona: i.id, p: defecto(INSTR.muestras.p) }), instMuestra = a => ({ tipo: 'muestras', sonido: a.n, audio: a.id, zona: a.id, raiz: a.nota ?? 60, p: { ...defecto(INSTR.muestras.p), aR: .15 } });
+const instSinte = s => ({ tipo: 'sinte', sonido: s.n, p: { ...s.p } }), instBat = k => ({ tipo: 'bateria', sonido: k.n, p: defecto(INSTR.bateria.p), pads: k.pads.map(x => ({ ...x })) }), instGrab = i => ({ tipo: 'muestras', sonido: i.n, instr: i.id, zona: i.id, p: { ...defecto(INSTR.muestras.p), ...i.p } }), instMuestra = a => ({ tipo: 'muestras', sonido: a.n, audio: a.id, zona: a.id, raiz: a.nota ?? 60, p: { ...defecto(INSTR.muestras.p), aR: .15 } });
 const sonido = n => SONIDOS.find(s => s.n == n);
 function proyectoVacio(n = 'Tema nuevo', bpm = 124) {
   P = null; const e = (id, n, fx, c) => ({ ...nuevaPista('envio', n), id, color: c, fx });
@@ -179,7 +179,7 @@ const TABS = [['sonidos', 'Sonidos'], ['inst', 'Instrumentos'], ['fx', 'Efectos'
 TABS.forEach(([k, n]) => $('libT').append(h('button', { role: 'tab', 'data-k': k, onclick: () => { tabLib = k; libreria(); } }, n))); $('busca').oninput = () => libreria();
 function itemsLib() {
   if (tabLib == 'sonidos') return Banco.lib.sonidos.map(s => ({ c: s.c, n: s.n, t: s.t, s, k: 'sonido', x: s.bpm ? s.bpm + ' BPM' : '' })); if (tabLib == 'mios') return Banco.usuario.filter(s => !s.her).map(s => ({ c: s.carpeta || 'Sueltos', n: s.n, t: '', s, k: 'sonido', x: s.bpm ? Math.round(s.bpm) + (s.tono != null ? ' ' + NOTAS[s.tono] + (s.escala == 'menor' ? 'm' : '') : '') : '' }));
-  if (tabLib == 'inst') return [...KITS.map(k => ({ c: 'Baterías', n: k.n, t: 'drum kit', k: 'inst', i: () => instBat(k), pru: 36 })), ...Banco.lib.instrumentos.map(i => ({ c: 'Grabados nota por nota', n: i.n, t: i.t, k: 'inst', i: () => instGrab(i), pru: limita(60, Math.ceil(i.zonas[0][0]), Math.floor(i.zonas.at(-1)[0])) })), ...SONIDOS.map(s => ({ c: s.c, n: s.n, t: s.t + ' sinte', k: 'inst', i: () => instSinte(s), pru: s.c == 'Bajos' ? 36 : 60 }))];
+  if (tabLib == 'inst') return [...KITS.map(k => ({ c: 'Baterías', n: k.n, t: 'drum kit', k: 'inst', i: () => instBat(k), pru: 36 })), ...Banco.lib.instrumentos.map(i => ({ c: i.c || 'Grabados nota por nota', n: i.n, t: i.t, k: 'inst', i: () => instGrab(i), pru: limita(60, Math.ceil(i.zonas[0][0]), Math.floor(i.zonas.at(-1)[0])) })), ...SONIDOS.map(s => ({ c: s.c, n: s.n, t: s.t + ' sinte', k: 'inst', i: () => instSinte(s), pru: s.c == 'Bajos' ? 36 : 60 }))];
   if (tabLib == 'fx') return Object.entries(EFECTOS).map(([k, e]) => ({ c: 'Efectos', n: e.n, t: e.d, k: 'fx', fx: k }));
   return [...RITMOS.map(r => ({ c: 'Ritmos', n: r.n, t: 'bateria drum', k: 'ritmo', r })), ...Object.entries(DIBUJOS).flatMap(([t, L]) => L.map(([d]) => ({ c: { acordes: 'Acordes', bajo: 'Líneas de bajo', arpegio: 'Arpegios', melodía: 'Melodías' }[t], n: d, t, k: 'idea', tipo: t, d })))];
 }

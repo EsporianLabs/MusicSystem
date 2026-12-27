@@ -30,7 +30,9 @@ const GUIA = [
     ['Escribir', 'Click pone una nota, arrastrar la mueve, el borde la alarga. Las barras de abajo son la fuerza.', irTab('clip')]]],
   ['Cambiar sonidos', [
     ['Cambiar un kick o una batería', 'Pestaña “Cambiar sonido”: escucha el que hay, te recomienda parecidos y los prueba en el tema mientras suena.', irTab('cam')],
-    ['Cambiar un instrumento', 'Pestaña “Sonido y efectos”, el botón con el nombre del sonido.', irTab('dis')],
+    ['Cambiar un instrumento', 'Botón “Cambiar” de la pista. Guitarras, vientos, cuerdas, teclas y sintes: cada click lo prueba sobre el tema, con el mismo volumen y en la octava donde ese instrumento suena bien. “El original” lo devuelve como estaba.', irTab('cam')],
+    ['Pasar un sonido de ambiente a guitarra o viento', 'El mismo botón. Si la pista es audio, escucha qué notas tiene y las escribe. Si es ruido, un golpe o una subida, no hay notas: pone el acorde del tema en esos lugares.', irTab('cam')],
+    ['Qué guitarra para qué', 'Para un colchón, “Guitarra infinita” o “Muro de guitarras”: no se apagan. Para punteos y melodías, la limpia, la cálida o la de distorsión. Sumale reverb y eco con las perillas del mismo panel.', irTab('cam')],
     ['Usar tus archivos', 'En “Mis sonidos”, “Sumar audios” o “Sumar carpeta”. También podés arrastrarlos a la ventana. Se adaptan solos al tempo.', irLib('mios')]]],
   ['Efectos', [
     ['Agregar', 'Pestaña “Sonido y efectos”, “+ Efecto”. “Cadenas listas” suma varios ya combinados.', irTab('dis')],
@@ -48,7 +50,7 @@ const GUIA = [
     ['Auriculares y club', 'En auriculares se siente alrededor. En parlantes se siente ancho y profundo, no atrás tuyo. Si el club suma todo a mono, no se pierde el sonido, solo el ancho.']]],
   ['Sacar partes de una canción', [
     ['Herramientas', 'Cargás una canción y la separa en voz, batería, bajo, guitarra, piano y el resto. Te deja riffs, frases, golpes y efectos para usar.', irLib('her')],
-    ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, bajo, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
+    ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, guitarra, saxo, flauta, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
     ['Usar el mismo armado en otra canción', 'Menú del nombre del tema, “Usar este armado con otra canción”: copia estructura, sonidos y mezcla.', enBarra('bProy')]]],
   ['Mezcla y exportar', [
     ['Volúmenes', 'Pestaña “Mezcla”. M silencia, S deja sola esa pista. Si falta algo, fijate que no haya quedado una S prendida.', irTab('mez')],
@@ -65,7 +67,7 @@ const GUIA = [
     ['Zoom', 'Ctrl+rueda, + y −.']]],
   ['Créditos y límites', [
     ['Qué no hace', 'No abre plugins VST ni proyectos de Ableton. Para seguir en otro programa, exportá las pistas por separado.'],
-    ['De dónde salen los sonidos', 'Instrumentos y percusión: Versilian Community Sample Library y VSCO 2 Community Edition (dominio público). Loops de batería: WaivOps EDM-HSE, de Patchbanks (CC BY 4.0): si publicás un tema que los use, nombralos.'],
+    ['De dónde salen los sonidos', 'Instrumentos y percusión: Versilian Community Sample Library y VSCO 2 Community Edition. Guitarras y bajo: FreePats. Flauta de bambú: Simone Piervergili. Todo eso es dominio público. Loops de batería: WaivOps EDM-HSE, de Patchbanks (CC BY 4.0): si publicás un tema que los use, nombralos.'],
     ['Con qué está hecho', 'Separar canciones: Demucs, de Meta (MIT). Pasar a notas: Basic Pitch, de Spotify (Apache 2.0). Los dos corren con ONNX Runtime, de Microsoft (MIT). Estirado de audio: Signalsmith Stretch (MIT). MP3: lamejs (LGPL).']]]
 ];
 const pelar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

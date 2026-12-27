@@ -46,6 +46,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
     git clone https://github.com/sgossner/VCSL && git clone https://github.com/patchbanks/WaivOps-EDM-HSE
     python estudio/libreria.py VCSL WaivOps-EDM-HSE LIBRERIA       # arma los sonidos
     python estudio/empaquetar.py LIBRERIA estudio/libreria         # los junta en pocas tiras
+    python estudio/instrumentos.py FUENTES estudio/libreria       # suma guitarras, vientos y cuerdas (qué clonar: arriba en el archivo)
     python estudio/modelo.py estudio/modelos nmp.onnx             # separador y pasador a notas (nmp.onnx viene en basic-pitch)
     cp ort-wasm-simd-threaded.asyncify.wasm estudio/modelos/ort.bin   # de onnxruntime-web 1.31.1, carpeta dist
     python -m http.server -d estudio                               # abrir localhost:8000
@@ -55,6 +56,8 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 - `trabajador.js`: estirar, medir tempo y tonalidad, masterizar y escribir archivos, sin trabar la pantalla.
 - `cambiar.js`: probar otros bombos, palmas o platillos sobre el tema, con recomendaciones. Si la pista es audio
   encuentra los golpes y la pasa a batería; el original vuelve con un click.
+- `instrumentos.js`: cambiarle el instrumento a cualquier pista, con recomendaciones según lo que toca, volumen parejo y
+  octava acomodada. Si la pista es audio, primero la pasa a notas; el original vuelve con un click.
 - `herramientas.js`: de una canción o de las pistas del tema saca riffs, frases, golpes, notas sueltas y efectos, y pasa
   un riff a otro instrumento. `separador.js`: el proceso que separa y escucha notas en la compu de quien lo usa, con la
   placa de video si hay. `ayuda.js`: explicaciones al pasar el mouse y arreglos de un click para la revisión.
@@ -68,7 +71,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 
 Los loops de WaivOps son CC BY 4.0: hay que nombrarlos al publicar un tema que los use. VCSL y los chelos de
 VSCO 2 Community Edition son dominio público: `git clone https://github.com/sgossner/VSCO-2-CE` y su carpeta como cuarto
-argumento de `libreria.py`. Demucs y ONNX Runtime son MIT; Basic Pitch, Apache 2.0.
+argumento de `libreria.py`. Las guitarras y el bajo son de FreePats y la flauta de bambú de Simone Piervergili, también CC0. Demucs y ONNX Runtime son MIT; Basic Pitch, Apache 2.0.
 
 ## Remixes
 
