@@ -61,6 +61,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 - `fluido.js`: graba cada pista en segundo plano, con sus efectos y de a 4 compases, para que escuchar casi no use
   procesador. Volumen, paneo, mudo y solo siguen en vivo; si cambia un efecto o una nota, solo esa pista vuelve al motor en
   vivo hasta que se graba de nuevo. Los tramos quedan en el disco del navegador. Al exportar no interviene.
+- `mover.js`: automatizar cualquier perilla con dibujos listos y el mapa del Espacio 3D (el efecto está en `motor.js`).
 - `tocar.js`: tocar un instrumento con el teclado de la compu, el mouse o MIDI, con acordes, notas que combinan e ideas por
   género. `guia.js`: la guía de uso, con buscador.
 - `estudio.js`, `arreglo.js`, `editor.js`, `mezcla.js`, `armado.js`: la pantalla. `datos.js`: sonidos, baterías, ritmos.

@@ -36,8 +36,16 @@ const GUIA = [
     ['Agregar', 'Pestaña “Sonido y efectos”, “+ Efecto”. “Cadenas listas” suma varios ya combinados.', irTab('dis')],
     ['Trabajar en uno solo', '“Solo este” achica los demás. El guion achica uno. “Achicar todos” los deja como tiras con su nombre: click en una y se abre. Achicar no apaga: para apagar está el ●.', irTab('dis')],
     ['Entender una perilla', 'Dejá el mouse quieto un segundo encima: dice qué hace, qué significa el valor que tiene y ofrece ajustes.', irTab('dis')],
-    ['Que un efecto cambie con el tiempo', 'Click derecho en la perilla, “Automatizar”. Aparece su curva debajo de la pista: click agrega un punto, arrastrar lo mueve.', irTab('dis')],
     ['Aplicarlo a varias pistas', 'Agrupalas y poné el efecto en el grupo. Click derecho en la pista para agrupar.']]],
+  ['Automatizar', [
+    ['Que algo se mueva solo', 'Elegí la pista y tocá “Automatizar”, arriba del arreglo o en la pestaña de abajo. Elegís qué se mueve (filtro, reverb, paneo, volumen), con qué dibujo y en qué parte del tema. “Poner en el tema” lo hace.', enHerr('Automatizar')],
+    ['Desde una perilla', 'Cada perilla de “Sonido y efectos” tiene una ∿ al lado. Un click y elegís cómo se mueve. Si está en rojo, ya tiene curva.', irTab('dis')],
+    ['Retocar la curva', 'Queda dibujada debajo de la pista. Click pone un punto, arrastrar lo mueve, doble click lo saca, Shift y arrastrar dibuja a mano. La A la muestra o la esconde.'],
+    ['Borrarla', 'En la pestaña “Automatizar”, a la derecha, está la lista de lo que ya se mueve, con una ✕.', irTab('aut')]]],
+  ['Espacio 3D', [
+    ['Abrir un sonido', 'En “Sonido y efectos”, “Espacio 3D”: abierto, te rodea, gira alrededor, al fondo. En el mapa sos el punto del medio y arrastrás el sonido.', irTab('dis')],
+    ['Que se note', 'El ancho se siente por contraste. Si todo está abierto, nada suena abierto. Bombo, bajo y voz principal al centro; uno o dos sonidos bien abiertos; uno al fondo.'],
+    ['Auriculares y club', 'En auriculares se siente alrededor. En parlantes se siente ancho y profundo, no atrás tuyo. Si el club suma todo a mono, no se pierde el sonido, solo el ancho.']]],
   ['Sacar partes de una canción', [
     ['Herramientas', 'Cargás una canción y la separa en voz, batería, bajo, guitarra, piano y el resto. Te deja riffs, frases, golpes y efectos para usar.', irLib('her')],
     ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, bajo, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
