@@ -9,7 +9,7 @@ const GUIA = [
   ['Guardar y volver', [
     ['Se guarda solo', 'Cada cambio se guarda al momento. Cerrás, volvés a abrir y está el mismo tema, en el mismo lugar.', () => $('estado')],
     ['Abrir otro tema', 'Click en el nombre del tema, “Mis temas”. Ahí están todos.', enBarra('bProy')],
-    ['Volver a cómo estaba antes', 'En el mismo menú, “Versiones anteriores”. Hay una del momento en que abriste el tema y otra cada 10 minutos. Se abren como tema aparte, no pisan nada. También podés guardar una con nombre.', enBarra('bProy')],
+    ['Volver a cómo estaba antes', 'En el mismo menú, “Copias de seguridad”, o tocando donde dice “Guardado”. En esta compu hay una de cada vez que abriste el tema y otra cada 10 minutos. En tu cuenta de Claude, la última de cada día por 7 días. Se abren como tema aparte, no pisan nada. También podés guardar una con nombre.', enBarra('bProy')],
     ['Probar algo sin arruinar el tema', '“Guardar una copia”: seguís en la copia y el original queda igual. La versión extendida también se hace en una copia.', enBarra('bProy')],
     ['Copia de seguridad', '“Bajar proyecto con sus audios” arma un .zip con todo. Los audios que importás viven solo en este navegador: si borrás sus datos o cambiás de compu, los necesitás.', enBarra('bProy')]]],
   ['Tocar un instrumento', [
