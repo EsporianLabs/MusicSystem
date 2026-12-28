@@ -42,6 +42,10 @@ Basado en guías de terceros y foros de Pioneer DJ; no se pudo abrir la document
 arreglo, sesión, editor de notas y de audio, instrumentos, efectos, automatización, mezcla, grabación, revisión
 para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo corre en el navegador.
 
+Desde la 1.20: barra del tema para ir a cualquier punto (`ir.js`, con los atajos y el recorrido), modulación a tempo de
+cualquier perilla (`modular.js`), ideas con los acordes que suenan en ese lugar (`ideas.js`) y tararear una melodía o un
+ritmo para que lo toque un instrumento (`voz.js`, altura con YIN, de Cheveigné y Kawahara 2002).
+
     pip install numpy scipy soundfile numba pedalboard demucs      # y ffmpeg instalado
     git clone https://github.com/sgossner/VCSL && git clone https://github.com/patchbanks/WaivOps-EDM-HSE
     python estudio/libreria.py VCSL WaivOps-EDM-HSE LIBRERIA       # arma los sonidos
@@ -54,6 +58,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 
 - `motor.js`: sonido; el mismo código toca en vivo y exporta. `banco.js`: audios, librería y guardado.
 - `trabajador.js`: estirar, medir tempo y tonalidad, masterizar y escribir archivos, sin trabar la pantalla.
+- `historial.js`: qué cambió y deshacer solo eso, versión visible (`VERSION` y `NOVEDADES`: subirlas en cada entrega), por dónde pasa el sonido, ecualizador en vivo.
 - `cambiar.js`: probar otros bombos, palmas o platillos sobre el tema, con recomendaciones. Si la pista es audio
   encuentra los golpes y la pasa a batería; el original vuelve con un click.
 - `instrumentos.js`: cambiarle el instrumento a cualquier pista, con recomendaciones según lo que toca, volumen parejo y
@@ -63,7 +68,10 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
   placa de video si hay. `ayuda.js`: explicaciones al pasar el mouse y arreglos de un click para la revisión.
 - `fluido.js`: graba cada pista en segundo plano, con sus efectos y de a 4 compases, para que escuchar casi no use
   procesador. Volumen, paneo, mudo y solo siguen en vivo; si cambia un efecto o una nota, solo esa pista vuelve al motor en
-  vivo hasta que se graba de nuevo. Los tramos quedan en el disco del navegador. Al exportar no interviene.
+  vivo hasta que se graba de nuevo. Los tramos quedan en el disco del navegador. Al exportar no interviene. Con las pistas listas
+  graba también la mezcla entera (`Mezcla`): escuchar es reproducir un solo audio que ya está en memoria. Al tocar algo
+  vuelve a las pistas y la mezcla se rehace sola. Si falta calcular mucho, espera callada una pista antes que perder el tempo.
+  Un mismo tramo nunca suena dos veces a la vez (`unaSola`): si no, el volumen pega saltos. Los tramos vacíos no se graban.
 - `mover.js`: automatizar cualquier perilla con dibujos listos y el mapa del Espacio 3D (el efecto está en `motor.js`).
 - `tocar.js`: tocar un instrumento con el teclado de la compu, el mouse o MIDI, con acordes, notas que combinan e ideas por
   género. `guia.js`: la guía de uso, con buscador.
