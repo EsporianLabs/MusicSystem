@@ -126,3 +126,13 @@ Mismo motor de sonido, y una copia fija de la mesa (la de Deléctrico sigue camb
     python -m http.server -d CARPETA/mesa
 
 La mezcla de partida esta en `remix/mesa_love_me/mezcla.js`. No necesita `rubberband` aparte: usa el que trae `ffmpeg`.
+
+**Tres versiones dentro de Sónico** (`remix/sonico/love_me/`): Afterlife a 125 BPM, a lo Juan Hansen a 122 y Mind Against a 124. La voz es un audio al tempo de cada una; el resto son notas y sonidos de la librería. La voz se estira a BPM ÷ 1,5 y no cambia de tono. Con `voz.wav` de `separar_voz.py` en CARPETA y Sónico servido con su librería en el puerto 8130:
+
+    ffmpeg -i voz.wav -af "rubberband=tempo=1.035197:pitch=1:formant=preserved:pitchq=quality:channels=together" -ar 44100 -sample_fmt s16 voz_125.flac   # tempo = BPM / 1,5 / 80,5
+    python remix/sonico/love_me/cortes.py CARPETA                                  # dónde se puede cortar la voz sin pisar una sílaba
+    node remix/sonico/love_me/armar.js CARPETA afterlife nivelar '[[68,74],[124,130]]'   # nivel de cada pista (niveles.json son los objetivos)
+    node remix/sonico/love_me/armar.js CARPETA afterlife zip                       # proyecto para "Abrir proyecto bajado"
+    node remix/sonico/love_me/armar.js CARPETA afterlife '[[0,101],[101,202]]'      # audio; con "voz" al final, voz y base sueltas
+
+`archivo.html` es la página donde se escuchan y se bajan. Los audios de la canción no van al repositorio.
