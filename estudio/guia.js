@@ -52,6 +52,10 @@ const GUIA = [
     ['Herramientas', 'Cargás una canción y la separa en voz, batería, bajo, guitarra, piano y el resto. Te deja riffs, frases, golpes y efectos para usar.', irLib('her')],
     ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, guitarra, saxo, flauta, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
     ['Usar el mismo armado en otra canción', 'Menú del nombre del tema, “Usar este armado con otra canción”: copia estructura, sonidos y mezcla.', enBarra('bProy')]]],
+  ['Si tocaste algo sin querer', [
+    ['Historial', 'Botón “Historial”, arriba. Cada renglón dice la hora, la pista y de cuánto a cuánto. Click: te lleva a lo que tocaste. “Deshacer solo esto” no pierde lo que hiciste después.', enBarra('bHis')],
+    ['En qué pista estás', 'Arriba del panel de abajo está el nombre de la pista y por dónde pasa su sonido. Un filtro puede estar en el grupo o en el máster. ∿ quiere decir que se mueve solo.', () => $('cadena')],
+    ['Perillas que se mueven solas', 'Tienen el arco rojo. Si las movés, sube o baja toda su curva. Para dejarlas fijas: click derecho, “Borrar curva”.']]],
   ['Mezcla y exportar', [
     ['Volúmenes', 'Pestaña “Mezcla”. M silencia, S deja sola esa pista. Si falta algo, fijate que no haya quedado una S prendida.', irTab('mez')],
     ['Qué arreglar', 'Pestaña “Revisión”: escucha el tema y dice qué corregir para un equipo grande, con botones que lo arreglan.', irTab('rev')],

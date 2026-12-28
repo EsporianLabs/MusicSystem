@@ -54,6 +54,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 
 - `motor.js`: sonido; el mismo código toca en vivo y exporta. `banco.js`: audios, librería y guardado.
 - `trabajador.js`: estirar, medir tempo y tonalidad, masterizar y escribir archivos, sin trabar la pantalla.
+- `historial.js`: qué cambió y deshacer solo eso, versión visible (`VERSION` y `NOVEDADES`: subirlas en cada entrega), por dónde pasa el sonido, ecualizador en vivo.
 - `cambiar.js`: probar otros bombos, palmas o platillos sobre el tema, con recomendaciones. Si la pista es audio
   encuentra los golpes y la pasa a batería; el original vuelve con un click.
 - `instrumentos.js`: cambiarle el instrumento a cualquier pista, con recomendaciones según lo que toca, volumen parejo y
