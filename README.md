@@ -42,6 +42,10 @@ Basado en guías de terceros y foros de Pioneer DJ; no se pudo abrir la document
 arreglo, sesión, editor de notas y de audio, instrumentos, efectos, automatización, mezcla, grabación, revisión
 para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo corre en el navegador.
 
+Desde la 1.20: barra del tema para ir a cualquier punto (`ir.js`, con los atajos y el recorrido), modulación a tempo de
+cualquier perilla (`modular.js`), ideas con los acordes que suenan en ese lugar (`ideas.js`) y tararear una melodía o un
+ritmo para que lo toque un instrumento (`voz.js`, altura con YIN, de Cheveigné y Kawahara 2002).
+
     pip install numpy scipy soundfile numba pedalboard demucs      # y ffmpeg instalado
     git clone https://github.com/sgossner/VCSL && git clone https://github.com/patchbanks/WaivOps-EDM-HSE
     python estudio/libreria.py VCSL WaivOps-EDM-HSE LIBRERIA       # arma los sonidos

@@ -1,7 +1,8 @@
 /* Historial de cambios, versión de Sónico y "qué le está pasando a este sonido". */
 
 /* ---------- versiones de Sónico ---------- */
-const VERSION = '1.19', NOVEDADES = [
+const VERSION = '1.20', NOVEDADES = [
+  ['1.20', '28 de diciembre', ['Barra del tema: click en cualquier punto y vas ahí. También “Ir a… 1:32”', 'Tararear: cantás y lo toca un bajo, una guitarra o el instrumento que elijas. También ritmos con la boca', 'Ideas que combinan con los acordes que suenan en ese lugar', 'Modular: cualquier perilla va y viene a tempo', 'Automatizar muestra dibujado todo lo que ya se mueve en cada pista', 'Atajos de Ableton, con la C como tijera', 'Recorrido por el programa, en Ayuda', 'Avisa si la tonalidad escrita no es la de las notas, y la corrige']],
   ['1.19', '27 de diciembre', ['Historial de cambios: qué tocaste, cuándo, y deshacer solo eso', 'El ecualizador muestra el sonido en vivo, y las perillas automatizadas se mueven a la vista', 'Mover una perilla automatizada ahora mueve su curva, en vez de no hacer nada', 'Arriba del panel dice qué pista estás tocando y por dónde pasa su sonido', 'Número de versión e instalación a la vista']],
   ['1.18', '27 de diciembre', ['Arreglado: el volumen ya no pega saltos mientras escuchás', 'Bajar como WAV cualquier audio: una voz separada, una frase, un riff', 'Prepara el tema más rápido']],
   ['1.17', '27 de diciembre', ['El tema entero queda grabado en segundo plano: escuchar no usa casi procesador']],
@@ -20,7 +21,7 @@ UI.instalar = (d, estado) => { $('bIns')?.remove(); if (d?.fs) return; const si 
    así que sirve para cualquier botón. Cada renglón guarda el valor viejo: se puede deshacer uno solo sin perder lo que hiciste después. */
 const Reg = { L: [], id: '', cola: [], TOPE: 300, sesion: Date.now() };
 const VISTA = new Set(['verAuto', 'plegado', 'alto', 'minInst', 'verArriba', 'fecha', 'id', 'zoom']), igualJ = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
-const NOMP = { vol: 'Volumen', pan: 'Paneo', envA: 'Envío a Reverb', envB: 'Envío a Eco', mudo: 'Silenciar', solo: 'Solo', n: 'Nombre', color: 'Color', grupo: 'Grupo' }, NOMT = { bpm: 'Tempo', tono: 'Tonalidad', escala: 'Escala', n: 'Nombre del tema', bucle: 'Repetir tramo', partes: 'Partes del tema' };
+const NOMP = { vol: 'Volumen', pan: 'Paneo', envA: 'Envío a Reverb', envB: 'Envío a Eco', mudo: 'Silenciar', solo: 'Solo', n: 'Nombre', color: 'Color', grupo: 'Grupo', mod: 'Modulación' }, NOMT = { bpm: 'Tempo', tono: 'Tonalidad', escala: 'Escala', n: 'Nombre del tema', bucle: 'Repetir tramo', partes: 'Partes del tema' };
 const decir = (s, v) => v == null ? 'nada' : typeof v == 'boolean' ? (v ? 'sí' : 'no') : s ? fmt(s, v) : typeof v == 'object' ? '' : String(v), deA = (s, a, b) => { const x = decir(s, a), y = decir(s, b); return x || y ? `${x} → ${y}` : ''; };
 const compas = b => 'compás ' + (Math.floor(b / 4 + 1e-6) + 1), nomClip = c => `“${c.n || (c.audio ? 'audio' : 'notas')}”`;
 /** Lista de diferencias entre dos temas. Cada una: [pista, texto, ruta, antes, después]. */
@@ -77,21 +78,23 @@ $('bRe').after(h('button', { id: 'bHis', title: 'Historial: qué cambiaste, cuá
 /* ---------- qué pista estás tocando y por dónde pasa su sonido ---------- */
 $('abC').before(h('div', { id: 'cadena' }));
 const paradasDe = p => { const R = [p]; for (let g = p; g?.grupo && R.length < 5;) { g = pistaDe(g.grupo); if (g) R.push(g); } if (p.tipo != 'maestro') R.push(P.maestro); return R; };
-function loQueHace(p) { const A = Object.keys(p.auto || {}).filter(k => p.auto[k]?.length); return (p.fx || []).filter(f => f.on).map(f => [f, A.some(k => k.startsWith(f.id + '.'))]); }
+function loQueHace(p) { const A = [...Object.keys(p.auto || {}).filter(k => p.auto[k]?.length), ...Object.keys(p.mod || {})]; return (p.fx || []).filter(f => f.on).map(f => [f, A.some(k => k.startsWith(f.id + '.'))]); }
 UI.cadena = p => {
   const C = $('cadena'), va = p && ['dis', 'aut', 'cam', 'clip'].includes(tabAb) && !$('abajo').classList.contains('cerr'); C.hidden = !va; if (!va) return; const solos = P.pistas.filter(q => q.solo), oye = !solos.length || p.tipo == 'maestro' || p.tipo == 'envio' || paradasDe(p).some(q => q.solo) || solos.some(s => paradasDe(s).includes(p)), callada = paradasDe(p).find(q => q.mudo), ir = q => { sel.pista = q.id; tabAb = 'dis'; redibujar(); };
   C.replaceChildren(h('button', { class: 'quien', css: `--c:${p.color || 'var(--ac)'}`, title: 'Cambiar de pista', onclick: ev => menu(ev, orden().map(([q]) => [(q.id == p.id ? '✓ ' : '') + (q.grupo ? '· ' : '') + q.n, () => { sel.pista = q.id; redibujar(); }])) }, p.n + ' ▾'),
     callada ? h('span', { class: 'ojo' }, callada.id == p.id ? 'Está silenciada: lo que muevas no se escucha' : `El grupo “${callada.n}” está silenciado`) : !oye ? h('span', { class: 'ojo' }, `Estás escuchando solo “${solos.map(s => s.n).join('”, “')}”. Lo que muevas acá no se escucha `, h('button', { onclick: () => ir(solos[0]) }, 'Ir a ' + solos[0].n)) : '',
-    h('span', { class: 'pasa' }, 'Su sonido pasa por:'), ...paradasDe(p).map((q, i) => { const F = loQueHace(q), mv = ['vol', 'pan', 'envA', 'envB'].filter(k => q.auto?.[k]?.length); return h('button', { class: 'par', 'aria-pressed': String(i == 0), title: i ? 'Abrir los efectos de ' + q.n : 'Esta pista', onclick: () => ir(q) }, h('b', {}, (i ? '→ ' : '') + q.n), h('small', {}, F.length || mv.length ? [...mv.map(k => '∿ ' + NOMP[k]), ...F.map(([f, m]) => (m ? '∿ ' : '') + EFECTOS[f.tipo].n)].join(', ') : 'sin efectos')); }), h('small', { class: 'pasa', title: 'La curva la mueve sola a lo largo del tema' }, '∿ = se mueve sola'));
+    h('span', { class: 'pasa' }, 'Su sonido pasa por:'), ...paradasDe(p).map((q, i) => { const F = loQueHace(q), mv = ['vol', 'pan', 'envA', 'envB'].filter(k => q.auto?.[k]?.length || q.mod?.[k]); return h('button', { class: 'par', 'aria-pressed': String(i == 0), title: i ? 'Abrir los efectos de ' + q.n : 'Esta pista', onclick: () => ir(q) }, h('b', {}, (i ? '→ ' : '') + q.n), h('small', {}, F.length || mv.length ? [...mv.map(k => '∿ ' + NOMP[k]), ...F.map(([f, m]) => (m ? '∿ ' : '') + EFECTOS[f.tipo].n)].join(', ') : 'sin efectos')); }), h('small', { class: 'pasa', title: 'La curva la mueve sola a lo largo del tema' }, '∿ = se mueve sola'));
 };
 
 /* ---------- perillas y ecualizador en vivo ---------- */
-const valorVivo = (p, s, id, k, v) => { const C = p.auto?.[id + '.' + k] || (id == '' && p.auto?.[k]); return C?.length ? desnorm(s, valorEn(C, pulsoAhora())) : v; };
+const valorVivo = (p, s, id, k, v) => { const c = id == '' ? k : id + '.' + k, C = p.mod?.[c] ? autoDe(p)[c] : p.auto?.[c]; return C?.length ? desnorm(s, valorEn(C, pulsoAhora())) : v; };
 /** Mover una perilla que tiene curva corre la curva entera: lo que ponés es lo que se escucha acá, y el dibujo se mantiene. */
 let corre = null; function correrCurva(p, clave, s, v) {
   const C = p.auto[clave], q = p.id + clave; if (corre?.q != q) { corre = { q, C: C.map(x => x[1]), u: valorEn(C, pulsoAhora()) }; if (!correrCurva.dicho) { correrCurva.dicho = 1; avisar('Esta perilla se mueve sola con una curva: acabás de subir o bajar la curva entera', 'Dejarla fija', () => { delete p.auto[clave]; cambio('Borrar curva'); }); } }
   const d = norm(s, v) - corre.u; C.forEach((x, i) => { x[1] = limita(corre.C[i] + d, 0, 1); }); if (Date.now() - (corre.t || 0) > 90) { corre.t = Date.now(); M?.poneteAlDia(P); }
 }
+/** Pone al día el motor sin llenarlo de pedidos mientras se arrastra. */
+let tDia = 0; const alDia = () => { if (Date.now() - tDia > 90) { tDia = Date.now(); M?.poneteAlDia(P); } };
 const soltarCurva = () => { corre = null; };
 if (UI.ins) UI.instalar(...UI.ins); UI.anota = Reg.anotar; UI.abrioTema = Reg.abrir;
 /** Espectro de lo que suena en una pista ahora mismo, en dB, para 150 frecuencias. Si está sonando la mezcla lista, sale del tramo grabado. */
@@ -102,5 +105,5 @@ function espectroDe(p, fr) {
   if (p.tipo != 'maestro' && M.liviana) { const b = M.pulso, k = Math.floor(b / TR), hijos = q => q.tipo == 'grupo' ? P.pistas.filter(x => x.grupo == q.id).flatMap(hijos) : [q]; let hay = 0; for (const q of hijos(p)) { if (q.mudo) continue; const e = Fluido.L.get(Fluido.K.get(q.id)?.[k]); if (!e?.d) continue; const x = e.d[0], i0 = Math.max(0, Math.floor((b - k * TR) * 60 / P.bpm * SR) - Esp.N), z = e.z * (q == p ? 1 : fader(q.vol)); Esp.im.fill(0); for (let i = 0; i < Esp.N; i++) Esp.re[i] = (x[i0 + i] || 0) * z * Esp.ven[i]; fft(Esp.re, Esp.im); hay = 1; const c = 4 / Esp.N; for (let i = 0; i < fr.length; i++) { const a = Math.max(1, Math.round(fr[i] * .977 / SR * Esp.N)), w = Math.max(a, Math.round(fr[i] * 1.023 / SR * Esp.N)); let m = 0; for (let j = a; j <= w; j++) m = Math.max(m, Esp.re[j] ** 2 + Esp.im[j] ** 2); O[i] += m * c * c; } } return hay ? O.map(dB) : null; }
   const a = p.tipo == 'maestro' ? M.espectro : ch?.med; if (!a) return null; const F = new Float32Array(a.frequencyBinCount); a.getFloatFrequencyData(F); for (let i = 0; i < fr.length; i++) O[i] = F[Math.min(F.length - 1, Math.round(fr[i] / SR * 2 * F.length))]; return O;
 }
-let vivoT = 0; UI.vivo = () => { if (performance.now() - vivoT < 60 || $('abajo').classList.contains('cerr') || tabAb != 'dis' && tabAb != 'mez') return; vivoT = performance.now(); for (const k of $('abC').querySelectorAll('.kn.au')) k._vivo?.(); for (const c of $('abC').querySelectorAll('canvas')) c._vivo?.(); };
+let vivoT = 0; UI.vivo = () => { if (performance.now() - vivoT < 60 || $('abajo').classList.contains('cerr') || !['dis', 'mez', 'aut'].includes(tabAb)) return; vivoT = performance.now(); for (const k of $('abC').querySelectorAll('.kn.au')) k._vivo?.(); for (const c of $('abC').querySelectorAll('canvas')) c._vivo?.(); };
 { const v = UI.medir; UI.medir = () => { v?.(); UI.vivo(); }; }

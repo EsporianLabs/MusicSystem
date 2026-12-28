@@ -3,7 +3,8 @@ const irTab = k => () => { tabAb = k; $('abajo').classList.remove('cerr'); redib
 const GUIA = [
   ['Empezar', [
     ['Tema nuevo o remix', 'Click en el nombre del tema, arriba a la izquierda, y “Tema nuevo”. Hay plantillas por género, o “Remix de una canción”, donde cargás tu archivo.', enBarra('bProy')],
-    ['Escuchar', 'Barra espaciadora: toca y para. Click en la regla con números: salta ahí. Los minutos están arriba, al lado del botón de tocar.', enBarra('bPlay')],
+    ['Escuchar', 'Barra espaciadora: toca y para. Los minutos están arriba, al lado del botón de tocar.', enBarra('bPlay')],
+    ['Ir a un punto', 'La barra del medio es el tema entero: click donde quieras ir. También podés escribir el minuto, 1:32, o el compás, c33, y Enter. La regla de arriba hace lo mismo, más de cerca.', () => $('nav')],
     ['Cómo está armada la pantalla', 'Izquierda: sonidos para usar. Centro: el tema, una fila por pista. Abajo: lo que estás editando.'],
     ['Deshacer', 'Ctrl+Z vuelve atrás hasta 120 pasos. Ctrl+Shift+Z rehace.', enBarra('bUn')]]],
   ['Guardar y volver', [
@@ -19,7 +20,7 @@ const GUIA = [
     ['Ideas por género', 'A la derecha: elegís el género y te da sonidos, vueltas de acordes y dibujos. ▶ escucha, + lo pone en el tema.', irTab('toc')],
     ['Grabar', '“Grabar lo que toco”: un compás de cuenta y grabás. Queda en la pista “Mi teclado”. Si quedó corrido, doble click en el clip y “Cuantizar”.', irTab('toc')]]],
   ['Armar el tema', [
-    ['Mover, alargar, cortar', 'Arrastrá un clip para moverlo y su borde para alargarlo. S corta donde está el cursor. T es la tijera. Supr borra. Ctrl+D duplica. Alt al arrastrar copia.'],
+    ['Mover, alargar, cortar', 'Arrastrá un clip para moverlo y su borde para alargarlo. C es la tijera; otra C o Esc la suelta. Ctrl+E corta donde está el cursor. Supr borra. Ctrl+D duplica. Alt al arrastrar copia.'],
     ['Agregar o sacar compases', 'Arrastrá en la regla para marcar un tramo. Arriba del arreglo aparecen los botones para duplicarlo, quitarlo o insertar silencio.'],
     ['Repetir un tramo', 'Marcalo en la regla y tocá ⟲, o la L.', enBarra('bBuc')],
     ['Subida antes de un drop', 'Click derecho en la regla, “Armar una transición hacia acá”.'],
@@ -34,6 +35,11 @@ const GUIA = [
     ['Pasar un sonido de ambiente a guitarra o viento', 'El mismo botón. Si la pista es audio, escucha qué notas tiene y las escribe. Si es ruido, un golpe o una subida, no hay notas: pone el acorde del tema en esos lugares.', irTab('cam')],
     ['Qué guitarra para qué', 'Para un colchón, “Guitarra infinita” o “Muro de guitarras”: no se apagan. Para punteos y melodías, la limpia, la cálida o la de distorsión. Sumale reverb y eco con las perillas del mismo panel.', irTab('cam')],
     ['Usar tus archivos', 'En “Mis sonidos”, “Sumar audios” o “Sumar carpeta”. También podés arrastrarlos a la ventana. Se adaptan solos al tempo.', irLib('mios')]]],
+  ['Ideas y voz', [
+    ['Ideas que combinan', 'Mira los acordes que suenan en ese lugar, en las notas o en los audios, y escribe bajos, arpegios, melodías y fondos con esas notas. “Dame otras” trae más.', irTab('ide')],
+    ['Tararear', 'Grabás tu voz y sale tocada por un instrumento. Elegís el sonido y si la pasa a arpegio, quintas u octavas, sin volver a cantar.', irTab('voz')],
+    ['Ritmo con la boca', '“Pum” es bombo, “ka” es caja, “ts” es platillo.', irTab('voz')],
+    ['Tu voz como instrumento', 'Con la toma hecha, “Hacer un instrumento con mi voz”: una nota tuya se toca en todo el teclado.', irTab('voz')]]],
   ['Efectos', [
     ['Agregar', 'Pestaña “Sonido y efectos”, “+ Efecto”. “Cadenas listas” suma varios ya combinados.', irTab('dis')],
     ['Trabajar en uno solo', '“Solo este” achica los demás. El guion achica uno. “Achicar todos” los deja como tiras con su nombre: click en una y se abre. Achicar no apaga: para apagar está el ●.', irTab('dis')],
@@ -43,7 +49,9 @@ const GUIA = [
     ['Que algo se mueva solo', 'Elegí la pista y tocá “Automatizar”, arriba del arreglo o en la pestaña de abajo. Elegís qué se mueve (filtro, reverb, paneo, volumen), con qué dibujo y en qué parte del tema. “Poner en el tema” lo hace.', enHerr('Automatizar')],
     ['Desde una perilla', 'Cada perilla de “Sonido y efectos” tiene una ∿ al lado. Un click y elegís cómo se mueve. Si está en rojo, ya tiene curva.', irTab('dis')],
     ['Retocar la curva', 'Queda dibujada debajo de la pista. Click pone un punto, arrastrar lo mueve, doble click lo saca, Shift y arrastrar dibuja a mano. La A la muestra o la esconde.'],
-    ['Borrarla', 'En la pestaña “Automatizar”, a la derecha, está la lista de lo que ya se mueve, con una ✕.', irTab('aut')]]],
+    ['Modular: todo el tiempo', '“Todo el tiempo (modular)” hace que una perilla vaya y venga a tempo durante todo el tema: wah, trémolo, robot, de lado a lado.', irTab('aut')],
+    ['Ver qué se mueve en cada pista', 'Si al lado del nombre dice ∿3, hay tres cosas que se mueven solas. Click y las ves dibujadas.'],
+    ['Verlas y borrarlas', 'En la pestaña “Automatizar”, a la izquierda, está dibujado todo lo que ya se mueve en esa pista. La ✕ lo borra.', irTab('aut')]]],
   ['Espacio 3D', [
     ['Abrir un sonido', 'En “Sonido y efectos”, “Espacio 3D”: abierto, te rodea, gira alrededor, al fondo. En el mapa sos el punto del medio y arrastrás el sonido.', irTab('dis')],
     ['Que se note', 'El ancho se siente por contraste. Si todo está abierto, nada suena abierto. Bombo, bajo y voz principal al centro; uno o dos sonidos bien abiertos; uno al fondo.'],
@@ -66,21 +74,20 @@ const GUIA = [
     ['Cuando cambiás algo', 'Volumen, paneo, mudo y solo no obligan a grabar de nuevo. Un efecto o una nota, solo esa pista. La próxima vez que abras el tema ya va a estar.'],
     ['Si igual se corta', 'Cerrá otros programas pesados y pestañas. En una notebook, enchufala: con batería baja la velocidad.']]],
   ['Atajos', [
-    ['General', 'Espacio: tocar. R: grabar. L: repetir. K: tocar un instrumento. A: automatización. Inicio: volver al principio. Flechas: de a un compás.'],
-    ['Clips', 'S: cortar. T: tijera. M: silenciar. Supr: borrar. Ctrl+D: duplicar. Ctrl+C, X, V: copiar, cortar, pegar. Alt al arrastrar: copiar.'],
-    ['Zoom', 'Ctrl+rueda, + y −.']]],
+    ['La lista entera', 'Apretá ? en cualquier momento, o el botón “Atajos” de acá arriba. Son los de Ableton, y la C es la tijera.'],
+    ['Zoom', 'Ctrl+rueda, + y −. Z acerca a lo elegido, X vuelve, W muestra todo.']]],
   ['Créditos y límites', [
     ['Qué no hace', 'No abre plugins VST ni proyectos de Ableton. Para seguir en otro programa, exportá las pistas por separado.'],
-    ['De dónde salen los sonidos', 'Instrumentos y percusión: Versilian Community Sample Library y VSCO 2 Community Edition. Guitarras y bajo: FreePats. Flauta de bambú: Simone Piervergili. Todo eso es dominio público. Loops de batería: WaivOps EDM-HSE, de Patchbanks (CC BY 4.0): si publicás un tema que los use, nombralos.'],
+    ['De dónde salen los sonidos', 'Instrumentos y percusión: Versilian Community Sample Library y VSCO 2 Community Edition. Guitarras y bajo: FreePats. Flauta de bambú: Simone Piervergili. Todo eso es dominio público: podés vender y editar temas hechos con esos sonidos. Loops de batería: WaivOps EDM-HSE, de Patchbanks (CC BY 4.0): si publicás un tema que los use, nombralos.'],
     ['Con qué está hecho', 'Separar canciones: Demucs, de Meta (MIT). Pasar a notas: Basic Pitch, de Spotify (Apache 2.0). Los dos corren con ONNX Runtime, de Microsoft (MIT). Estirado de audio: Signalsmith Stretch (MIT). MP3: lamejs (LGPL).']]]
 ];
 const pelar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function mostrar(f) { cerrar(); setTimeout(() => { const e = f(); if (!e) return; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.add('mira'); setTimeout(() => e.classList.remove('mira'), 3200); }, 60); }
 let temaG = 0;
-function abrirGuia(t = temaG) {
+let abrirGuia = function (t = temaG) {
   const X = h('div', { class: 'guX' }), T = h('div', { class: 'guT', role: 'tablist' }), una = ([n, x, f]) => [h('h4', {}, n), h('p', {}, x), f ? h('button', { class: 'mos', onclick: () => mostrar(f) }, 'Mostrame dónde') : ''];
   const pon = (t, q = '') => { const w = pelar(q).split(/\s+/).filter(Boolean); if (!w.length) temaG = t; T.replaceChildren(...GUIA.map(([n], i) => h('button', { role: 'tab', 'aria-selected': String(!w.length && i == t), onclick: () => { B.value = ''; pon(i); } }, n))); if (!w.length) X.replaceChildren(h('h3', {}, GUIA[t][0]), ...GUIA[t][1].flatMap(una)); else { const R = GUIA.flatMap(([n, L]) => L.filter(x => w.every(p => pelar(n + ' ' + x[0] + ' ' + x[1]).includes(p)))); X.replaceChildren(h('h3', {}, R.length ? 'Encontré esto' : 'No encontré nada con eso'), ...R.flatMap(una)); } X.scrollTop = 0; };
   const B = h('input', { type: 'search', placeholder: 'Buscar: cortar, eco, grabar, guardar…', 'aria-label': 'Buscar en la guía', oninput: () => pon(temaG, B.value) }); const d = ventana('Cómo se usa', h('div', { class: 'guC' }, h('b', {}, 'Cómo se usa'), B, h('button', { onclick: cerrar }, 'Cerrar')), h('div', { class: 'guB' }, T, X)); d.classList.add('gui'); d.addEventListener('close', () => d.classList.remove('gui'), { once: true }); pon(t); B.focus();
-}
+};
 /* Datos de rendimiento, en tu propia cuenta: cortes, núcleos y cuánto está listo. Sirve para saber qué pasa en tu compu cuando algo se traba. */
 { let u = 0, seg = 0, ant = 0; setInterval(() => { if (!M?.sonando) return; seg += 5; const c = ctx.playbackStats?.underrunEvents ?? ctx.playoutStats?.fallbackFramesEvents ?? -1; if (c > ant + 2) Fluido.fragil = true; if (c > ant || seg % 60 == 0) { if (Date.now() - u < 3e4) return; u = Date.now(); ant = c; const F = [...M.pis.values()].filter(x => Fluido.sirve(x.p)); nube?.doc('rendimiento').set({ fecha: u, tema: P.n, cortes: c, segundos: seg, nucleos: navigator.hardwareConcurrency, memoria: navigator.deviceMemory || 0, fluida: $('flu').textContent, grabadas: F.filter(x => x.frio).length, pistas: F.length, malas: Fluido.mal.size, disco: !!Disco.db, mb: Math.round(Fluido.peso / 1e6), nav: navigator.userAgent }).catch(() => { }); } }, 5000); }
