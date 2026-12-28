@@ -66,6 +66,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
   vivo hasta que se graba de nuevo. Los tramos quedan en el disco del navegador. Al exportar no interviene. Con las pistas listas
   graba también la mezcla entera (`Mezcla`): escuchar es reproducir un solo audio que ya está en memoria. Al tocar algo
   vuelve a las pistas y la mezcla se rehace sola. Si falta calcular mucho, espera callada una pista antes que perder el tempo.
+  Un mismo tramo nunca suena dos veces a la vez (`unaSola`): si no, el volumen pega saltos. Los tramos vacíos no se graban.
 - `mover.js`: automatizar cualquier perilla con dibujos listos y el mapa del Espacio 3D (el efecto está en `motor.js`).
 - `tocar.js`: tocar un instrumento con el teclado de la compu, el mouse o MIDI, con acordes, notas que combinan e ideas por
   género. `guia.js`: la guía de uso, con buscador.

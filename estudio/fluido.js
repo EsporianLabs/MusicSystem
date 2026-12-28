@@ -16,34 +16,36 @@ const Disco = {
   /** Borra lo más viejo cuando se pasa del tope. */
   limpiar() { let t = 0; for (const [b] of this.K.values()) t += b; if (t < this.TOPE) return; const V = new Set([...Fluido.K.values(), Mezcla.K].flat()), B = []; for (const [k, [b]] of [...this.K].sort((x, y) => x[1][1] - y[1][1])) { if (t < this.TOPE * .6) break; if (V.has(k)) continue; t -= b; B.push(k); this.K.delete(k); } const x = this.db.transaction(['t', 'm'], 'readwrite'); for (const k of B) { x.objectStore('t').delete(k); x.objectStore('m').delete(k); } }
 };
+/** Tramo sin nada que suene: no hace falta grabarlo. */
+const NADA = 'nada';
 const Fluido = {
-  L: new Map(), K: new Map(), van: new Set(), sucias: new Set(), mal: new Set(), peso: 0, on: true, tope: 160e6, pide: new Set(),
+  L: new Map([[NADA, { b: 0 }]]), K: new Map(), van: new Set(), sucias: new Set(), mal: new Set(), peso: 0, on: true, tope: 160e6, pide: new Set(),
   tiene(k) { return this.L.has(k) || Disco.K.has(k); },
   sirve: p => p.tipo != 'grupo' && p.tipo != 'envio' && p.tipo != 'maestro',
   clavesDe(p, P) {
     const fx = (p.fx || []).map(({ min, ...f }) => f), H = huella(JSON.stringify([2, P.bpm, p.inst, fx])), largos = fx.some(f => Object.values(f.p).some(v => +v > TR)), n = Math.ceil((finTema() + TR) / TR);
     const cl = (q, solo) => (q?.clips || []).map(c => { const { id, n, ini, color, ...r } = c, u = c.audio && P.audios[c.audio]; return [ini, ini + c.dur, (solo ? 'g' : 'c') + JSON.stringify(r) + (u ? JSON.stringify([u.bpm, u.cero, u.marcas?.[0]]) : '')]; });
-    const C = cl(p); for (const f of fx) if (f.tipo == 'bombeo' && f.on && f.p.fuente != 'pulso') C.push(...cl(P.pistas.find(q => q.id == f.p.fuente), 1)); const U = Object.entries(p.auto || {}).filter(([k, c]) => k.includes('.') && c.length);
-    return Array.from({ length: n }, (_, i) => { const o = i * TR, a = o - TR, b = o + TR + .1; return huella(p.id + H + (i ? '' : 'i') + (largos ? i % 4 : '') + C.filter(c => c[0] < b && c[1] > a).map(c => r4(c[0] - o) + c[2]).join() + U.map(u => recorte(u, a, b, o)).join()); });
+    const C = cl(p), C0 = C.slice(); for (const f of fx) if (f.tipo == 'bombeo' && f.on && f.p.fuente != 'pulso') C.push(...cl(P.pistas.find(q => q.id == f.p.fuente), 1)); const U = Object.entries(p.auto || {}).filter(([k, c]) => k.includes('.') && c.length);
+    return Array.from({ length: n }, (_, i) => { const o = i * TR, a = o - TR, b = o + TR + .1; if (!C0.some(c => c[0] < b && c[1] > a)) return NADA; return huella(p.id + H + (i ? '' : 'i') + (largos ? i % 4 : '') + C.filter(c => c[0] < b && c[1] > a).map(c => r4(c[0] - o) + c[2]).join() + U.map(u => recorte(u, a, b, o)).join()); });
   },
   /** Trae del disco lo que viene y suelta de la memoria lo que quedó lejos. */
   ventana() {
     const act = Math.floor(pulsoAhora() / TR), I = (M?.liviana ? [0, 1] : [0, 1, 2, 3, 4, 5]).map(i => act + i); if (P.bucle.on) { const a = Math.floor(P.bucle.a / TR); I.push(a, a + 1); } const F = []; for (const i of I) for (const [id, K] of this.K) { const k = K[i]; if (pistaDe(id)?.mudo) continue; if (k && !this.L.has(k) && !this.pide.has(k) && Disco.K.has(k)) { F.push(k); this.pide.add(k); } }
     if (F.length) for (let i = 0; i < F.length; i += 12) { const g = F.slice(i, i + 12); Disco.leer(g).then(E => g.forEach((k, j) => { this.pide.delete(k); if (E[j] && !this.L.has(k)) { this.L.set(k, E[j]); this.peso += E[j].b; this.llego(k); } else if (!E[j]) Disco.K.delete(k); })); }
-    if (this.peso > this.tope) { const V = new Set(I.flatMap(i => [...this.K.values()].map(K => K[i]))); for (const [k, e] of this.L) { if (this.peso < this.tope * .7) break; if (!V.has(k) && (Disco.K.has(k) || !Disco.db)) { this.peso -= e.b; this.L.delete(k); } } }
+    if (this.peso > this.tope) { const V = new Set(I.flatMap(i => [...this.K.values()].map(K => K[i]))); for (const [k, e] of this.L) { if (this.peso < this.tope * .7) break; if (k != NADA && !V.has(k) && (Disco.K.has(k) || !Disco.db)) { this.peso -= e.b; this.L.delete(k); } } }
   },
   dar(id, k) { return this.on && !this.sucias.has(id) ? this.L.get(this.K.get(id)?.[k]) : undefined; },
   /** Algo cambió: huellas nuevas. Va antes de poner al día el motor. */
   cambio() { this.K = new Map(P.pistas.filter(this.sirve).map(p => [p.id, this.clavesDe(p, P)])); this.sucias.clear(); this.mal.clear(); Mezcla.cambio(); this.pinta(); this.ventana(); clearTimeout(this.r); this.r = setTimeout(() => Disco.abrir().then(() => { this.pinta(); this.ventana(); this.seguir(); Mezcla.cargar(); Mezcla.seguir(); }), M?.sonando ? 250 : 700); },
   /** Y esto después: lo que está sonando y ya no corresponde vuelve al motor en vivo. */
-  revisar() { if (!M?.sonando) return; if (M.liviana) return M.revisarMezcla(); const X = new Set(); for (const v of M.voces) if (v.mez && this.K.get(v.ch.p.id)?.[v.k] !== v.clave) X.add(v.ch); for (const ch of X) M.repasar(ch); },
+  revisar() { if (!M?.sonando) return; if (M.enMezcla()) return M.revisarMezcla(); const X = new Set(); for (const v of M.voces) if (v.mez && this.K.get(v.ch.p.id)?.[v.k] !== v.clave) X.add(v.ch); for (const ch of X) M.repasar(ch); },
   tocada(id) { if (this.sucias.has(id)) return; this.sucias.add(id); const ch = M?.pis.get(id); if (ch?.frio && M.sonando) M.repasar(ch); },
   /** Llegó un tramo que faltaba: si esa pista estaba esperando, entra. */
-  llego(k) { if (!M?.sonando || M.liviana) return; for (const ch of M.pis.values()) if (ch.espera && this.K.get(ch.p.id)?.[Math.floor(M.pulso / TR)] === k) { ch.espera = 0; M.repasar(ch); } },
+  llego(k) { if (!M?.sonando || M.liviana) return; const b = Math.floor(M.pulsoDe(M.ctx.currentTime) / TR); for (const ch of M.pis.values()) if (ch.espera && this.K.get(ch.p.id)?.[b] === k) { ch.espera = 0; M.repasar(ch); } },
   /** Qué pistas pueden calcularse en vivo en ese tramo. Si no entran todas, las que faltan esperan calladas: el tema nunca pierde el tempo. */
   vivas(k) { const c = this.cupo; if (c && c.k == k && c.t > performance.now() - 400) return c.S; let q = this.fragil ? 12 : 30; const S = new Set(); for (const p of P.pistas.filter(this.sirve).sort((a, b) => (b.id == sel.pista) - (a.id == sel.pista) || this.costo(a) - this.costo(b))) { if (this.sucias.has(p.id) || this.mal.has(this.K.get(p.id)?.[k])) { S.add(p.id); continue; } if (this.L.has(this.K.get(p.id)?.[k]) || !p.clips.some(c => c.ini < k * TR + TR && c.ini + c.dur > k * TR)) continue; const c = this.costo(p); if (q >= c) { q -= c; S.add(p.id); } } this.cupo = { k, S, t: performance.now() }; return S; },
   olvidar(id) { for (const p of P.pistas) if (p.clips?.some(c => c.audio == id) || p.inst?.audio == id) for (const k of this.K.get(p.id) || []) this.sacar(k); },
-  sacar(k) { Disco.K.delete(k); const e = this.L.get(k); if (e) { this.peso -= e.b; this.L.delete(k); } },
+  sacar(k) { if (k == NADA) return; Disco.K.delete(k); const e = this.L.get(k); if (e) { this.peso -= e.b; this.L.delete(k); } },
   pinta() { const e = $('flu'); if (!e) return; const T = new Set([...this.K.values()].flat()); let l = 0; for (const k of T) if (this.tiene(k) || this.mal.has(k)) l++; const m = Mezcla.K.filter(k => Mezcla.L.has(k)).length, n = Mezcla.K.length; e.textContent = !T.size ? '' : n && m == n ? 'Fluida ✓' : `Fluida ${Math.floor(100 * (l / T.size * .7 + (n ? m / n : 0) * .3))}%`; },
   /** Lo que le costaría a la compu tocar en vivo, en ese tramo, las pistas que todavía no están grabadas. */
   falta(b) { const k = Math.floor(b / TR + 1e-9), a = k * TR, S = P.pistas.some(p => p.solo), R = P.pistas.filter(p => { const c = this.K.get(p.id)?.[k]; return c && !this.L.has(c) && !this.mal.has(c) && !p.mudo && (p.clips || []).some(c => !c.mudo && c.ini < a + TR && c.ini + c.dur > a); }); return [R.length, R.reduce((s, p) => s + this.costo(p), 0)]; },
@@ -53,9 +55,11 @@ const Fluido = {
     if (!this.on || !this.K.size) return true; clearTimeout(this.r); if (Mezcla.lista(b)) { this.seguir(); return true; } await Disco.abrir(); Mezcla.cargar(); this.ventana(); await new Promise(r => setTimeout(r, this.pide.size ? 120 : 0)); const [n0] = this.falta(b); if (Mezcla.cargando) await Mezcla.cargando; if (Mezcla.lista(b) || !this.pesa(b)) { this.seguir(); return true; }
     const yo = this.espera = {}, t = performance.now(), cu = cursor; this.apuro = true; this.seguir(); try { while (this.espera === yo) { const [n] = this.falta(b); $('estado').textContent = `Preparando el sonido: ${n0 - Math.min(n, n0)} de ${n0}`; if (!n || performance.now() - t > 25000) return true; await new Promise(r => setTimeout(r, 80)); this.ventana(); this.seguir(); } return false; } finally { this.apuro = false; if (this.espera === yo) this.espera = null; $('estado').textContent = ''; }
   },
+  /** Con núcleos de sobra sigue preparando aunque la ventana esté tapada. */
+  potente: () => (navigator.hardwareConcurrency || 2) >= 8,
   costo: p => (p.inst?.tipo == 'sinte' ? 4 + +(p.inst.p.voces || 1) : p.inst ? 3 : 1) + (p.fx || []).reduce((s, f) => s + (f.on ? ({ saturacion: 3, calidez: 3, reverb: 3, espacio: 4, compresor: 2, coro: 2 })[f.tipo] || .5 : 0), 0),
   seguir() {
-    if (!this.on || this.pausa || !P || document.hidden && !M?.sonando) return; const nu = navigator.hardwareConcurrency || 2, max = (M?.sonando && !this.apuro ? 2 : nu >= 6 ? 3 : nu >= 4 ? 2 : 1) + (this.apuro && nu >= 4 ? 1 : 0) - (Mezcla.van && nu >= 4 ? 1 : 0), act = Math.floor(pulsoAhora() / TR), oc = new Set([...this.van].flatMap(v => v.K));
+    if (!this.on || this.pausa || !P || document.hidden && !M?.sonando && !this.potente()) return; const nu = navigator.hardwareConcurrency || 2, max = (document.hidden ? 2 : M?.sonando && !this.apuro ? this.fragil || nu < 8 ? 2 : nu >= 12 ? 4 : 3 : nu >= 6 ? Math.min(7, Math.floor(nu / 2)) : nu >= 4 ? 2 : 1) + (this.apuro && nu >= 4 ? 1 : 0) - (Mezcla.van && nu >= 4 ? 1 : 0), act = Math.floor(pulsoAhora() / TR), oc = new Set([...this.van].flatMap(v => v.K));
     while (this.van.size < max) {
       let mej, pu = 1e9; for (const p of P.pistas) { const K = this.K.get(p.id); if (!K || this.sucias.has(p.id)) continue; const c = this.costo(p); for (let i = 0; i < K.length; i++) { if (this.tiene(K[i]) || oc.has(K[i]) || this.mal.has(K[i])) continue; const d = i >= act ? i - act : i == act - 1 ? .5 : 500 + i, x = d * 100 - c + (p.mudo ? 1e6 : 0); if (x < pu) { pu = x; mej = [p, i, K]; } } }
       if (!mej) return; const [p, i0, T] = mej, K = []; for (let i = i0; i < T.length && K.length < (this.apuro ? 2 : 4) && !this.tiene(T[i]) && !oc.has(T[i]) && !this.mal.has(T[i]); i++) { K.push(T[i]); oc.add(T[i]); if (i < act && i + 1 >= act) break; }
@@ -96,7 +100,7 @@ const Mezcla = {
   /** Todo el tema en memoria (unos 10 MB por minuto): sonando no se toca el disco. */
   cargar() { const a = Math.floor(pulsoAhora() / TR), F = this.K.map((k, i) => [k, i >= a ? i - a : 500 + i]).filter(([k]) => !this.L.has(k) && Disco.K.has(k)).sort((x, y) => x[1] - y[1]).map(x => x[0]); if (!F.length) return; const lee = g => Disco.leer(g).then(E => g.forEach((k, j) => { if (E[j]) this.L.set(k, E[j]); else Disco.K.delete(k); })); this.cargando = lee(F.slice(0, 2)); this.cargando.then(async () => { this.cargando = null; for (let i = 2; i < F.length; i += 6) await lee(F.slice(i, i + 6)); Fluido.pinta(); }); },
   seguir() {
-    if (!Fluido.on || Fluido.pausa || !P || this.van || this.sucia || Fluido.sucias.size || document.hidden && !M?.sonando) return; const act = Math.floor(pulsoAhora() / TR), S = P.pistas.filter(p => Fluido.sirve(p) && !p.mudo), hay = i => i < 0 || S.every(p => { const k = Fluido.K.get(p.id)?.[i]; return Fluido.tiene(k) || Fluido.mal.has(k); }), falta = i => i < this.K.length && !this.L.has(this.K[i]) && !Disco.K.has(this.K[i]) && !this.mal.has(this.K[i]) && hay(i) && hay(i - 1);
+    if (!Fluido.on || Fluido.pausa || !P || this.van || this.sucia || Fluido.sucias.size || document.hidden && !M?.sonando && !Fluido.potente()) return; const act = Math.floor(pulsoAhora() / TR), S = P.pistas.filter(p => Fluido.sirve(p) && !p.mudo), hay = i => i < 0 || S.every(p => { const k = Fluido.K.get(p.id)?.[i]; return Fluido.tiene(k) || Fluido.mal.has(k); }), falta = i => i < this.K.length && !this.L.has(this.K[i]) && !Disco.K.has(this.K[i]) && !this.mal.has(this.K[i]) && hay(i) && hay(i - 1);
     let mej = -1, pu = 1e9; for (let i = 0; i < this.K.length; i++) if (falta(i)) { const x = i >= act ? i - act : 500 + i; if (x < pu) { pu = x; mej = i; } } if (mej < 0) return;
     const K = []; for (let i = mej; K.length < (this.L.has(this.K[act]) ? 3 : 1) && falta(i); i++) K.push(this.K[i]); this.van = 1; this.grabar(mej, K).catch(e => { console.warn('mezcla', e); for (const k of K) this.mal.add(k); }).finally(() => { this.van = 0; Fluido.pinta(); this.seguir(); });
   },
@@ -123,10 +127,13 @@ Object.assign(Motor.prototype, {
   congelar(ch, b) { const T = this.tiempo(b); for (const v of this.voces) if (v.ch == ch && !v.mez && !v.dedo) v.parar(T, .02); ch.frio = true; ch.cortaEn = T + (ch.p.fx.some(f => f.on && (f.tipo == 'eco' || f.tipo == 'reverb')) ? 8 : 1.5); if (!ch.mano) this.compuerta(ch, 0, T + ch.lat); },
   descongelar(ch, b) { const T = this.tiempo(b); for (const v of this.voces) if (v.ch == ch && v.mez && v.fin > T) v.parar(T); ch.frio = false; ch.recien = 1; this.compuerta(ch, 1, T + ch.lat); },
   compuerta(ch, si, t = 0) { const g = ch.paso.gain; t = Math.max(t, this.ctx.currentTime); g.cancelScheduledValues(t); g.setTargetAtTime(si, t, .004); if (si && ch.suelta) { ch.paso.connect(ch.prev); ch.suelta = false; } },
+  /** Un tramo nunca suena dos veces a la vez: antes de lanzarlo se calla cualquier copia anterior. */
+  unaSola(k, a, es) { if (this.op.offline) return; const T = this.tiempo(a); for (const v of this.voces) if (v.k === k && es(v) && v.hasta > T + .001) v.parar(T); },
   sonarListo(ch, k, a, e) {
+    this.unaSola(k, a, v => v.mez && v.ch == ch);
     if (!e.d) return; this.desvelar(ch); const c = this.ctx, sr = c.sampleRate, spb = 60 / this.P.bpm, g0 = Math.round((this.tiempo(0) + ch.lat) * sr), pos = Math.round(a * spb * sr) - Math.round(k * TR * spb * sr), T = (g0 + Math.round(a * spb * sr)) / sr, fin = T + (e.d[0].length - pos) / sr, m = CRZ / sr; if (fin - T < .02) return;
     const s = N_(c, 'BufferSource', { buffer: Fluido.buffer(e) }), g = N_(c, 'Gain', { gain: 0 }); g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(1, T + m); g.gain.setValueAtTime(1, Math.max(T + m, fin - m)); g.gain.linearRampToValueAtTime(0, fin); cad(s, g, ch.prev); s.start(T, pos / sr);
-    const v = { ch, mez: 1, aud: 1, k, clave: (this.op.claves || Fluido.K).get(ch.p.id)[k], t: T, fin, guia: s, ult: g, parar: q => { q = Math.max(q + ch.lat, T); if (q >= fin) return; g.gain.cancelScheduledValues(q); g.gain.setTargetAtTime(0, q, .004); try { s.stop(q + .03); } catch { } } }; this.voces.add(v); s.onended = () => { this.voces.delete(v); g.disconnect(); };
+    const v = { ch, mez: 1, aud: 1, k, clave: (this.op.claves || Fluido.K).get(ch.p.id)[k], t: T, fin, hasta: fin, guia: s, ult: g, parar: q => { q = Math.max(q + ch.lat, T); if (q >= v.hasta) return; v.hasta = q; g.gain.cancelScheduledValues(q); g.gain.setTargetAtTime(0, q, .004); try { s.stop(q + .03); } catch { } } }; this.voces.add(v); s.onended = () => { this.voces.delete(v); g.disconnect(); };
   },
   /** Tocar con las manos una pista que está sonando grabada: sus efectos vuelven a escucharse mientras dure. */
   mano(ch) { if (!this.op.fluido) return; if (!ch.frio) return; if (!this.sonando) { ch.frio = false; return this.compuerta(ch, 1); } if (!ch.mano) this.compuerta(ch, 1); ch.mano = this.ctx.currentTime + 8; },
@@ -149,15 +156,19 @@ Object.assign(pr, {
   /** Desde el pulso b vuelven las pistas. */
   salir(b) { const T = this.tiempo(b); for (const v of this.voces) if (v.mix && v.fin > T) v.parar(T); this.liviana = 0; this.duermeEn = 0; this.rutas(); for (const ch of this.pis.values()) { ch.frio = false; ch.recien = 1; this.compuerta(ch, 1); } },
   sonarMezcla(k, a, e) {
+    this.unaSola(k, a, v => v.mix);
     const c = this.ctx, sr = c.sampleRate, spb = 60 / this.P.bpm, lat = this.atraso + (this.maestro.lat || 0), g0 = Math.round((this.tiempo(0) + lat) * sr), pos = Math.round(a * spb * sr) - Math.round(k * TR * spb * sr), T = (g0 + Math.round(a * spb * sr)) / sr, fin = T + (e.d[0].length - pos) / sr, m = CRZ / sr; if (fin - T < .02) return;
     const s = N_(c, 'BufferSource', { buffer: Fluido.buffer(e) }), g = N_(c, 'Gain', { gain: 0 }); g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(1, T + m); g.gain.setValueAtTime(1, Math.max(T + m, fin - m)); g.gain.linearRampToValueAtTime(0, fin); cad(s, g, this.fin); s.start(T, pos / sr);
-    const v = { ch: this.maestro, mix: 1, aud: 1, k, clave: Mezcla.K[k], t: T, fin, guia: s, ult: g, parar: q => { q = Math.max(q + lat, T, c.currentTime); if (q >= fin) return; g.gain.cancelScheduledValues(q); g.gain.setTargetAtTime(0, q, .005); try { s.stop(q + .04); } catch { } } }; this.voces.add(v); s.onended = () => { this.voces.delete(v); g.disconnect(); };
+    const v = { ch: this.maestro, mix: 1, aud: 1, k, clave: Mezcla.K[k], t: T, fin, hasta: fin, guia: s, ult: g, parar: q => { q = Math.max(q + lat, T, c.currentTime); if (q >= v.hasta) return; v.hasta = q; g.gain.cancelScheduledValues(q); g.gain.setTargetAtTime(0, q, .005); try { s.stop(q + .04); } catch { } } }; this.voces.add(v); s.onended = () => { this.voces.delete(v); g.disconnect(); };
   },
+  /** ¿Todavía se está escuchando la mezcla? Las pistas se programan un rato antes de que termine. */
+  enMezcla() { if (this.liviana) return true; const t = this.ctx.currentTime + .02; for (const v of this.voces) if (v.mix && v.hasta > t && v.t < v.hasta) return true; return false; },
   /** Vuelve atrás lo que ya estaba programado y lo programa de nuevo desde ahora. */
-  replanear() { const T = this.ctx.currentTime + .03, B = this.P.bucle; while (this.hist.length > 1 && this.hist.at(-1)[0] > T) { const [, b] = this.hist.pop(); this.corr -= B.b - B.a; this.t0 = this.hist.at(-1)[0]; this.b0 = this.hist.at(-1)[1]; } const b = Math.max(this.b0, this.pulsoDe(T)); for (const v of this.voces) if (v.mix) v.parar(this.tiempo(b)); this.hasta = b; this.nuevo = true; this.tic(); },
+  replanear() { const T = this.ctx.currentTime + .03, B = this.P.bucle; while (this.hist.length > 1 && this.hist.at(-1)[0] > T) { const [, b] = this.hist.pop(); this.corr -= B.b - B.a; this.t0 = this.hist.at(-1)[0]; this.b0 = this.hist.at(-1)[1]; } const b = Math.max(this.b0, this.pulsoDe(T)); const X = this.tiempo(b); for (const v of this.voces) if (!v.dedo) v.parar(X); this.liviana = 1; this.hasta = b; this.nuevo = true; this.tramo(this.pulsoDe(this.ctx.currentTime + this.aireYa())); },
+  aireYa() { return this.liviana ? 1.6 : this.op.aire || .32; },
   /** Algo cambió mientras sonaba la mezcla. Sigue con la anterior hasta que las pistas estén en memoria (casi siempre, ya), y ahí cambia. */
   revisarMezcla(ya) {
-    if (!this.liviana || !this.sonando) return; const k = Math.floor(this.pulso / TR), bu = JSON.stringify(this.P.bucle), v = [...this.voces].filter(v => v.mix), vale = !Mezcla.sucia && !Fluido.sucias.size && v.every(x => x.clave === Mezcla.K[x.k]); if (vale && this.bu == bu && !ya) return; if (vale && !ya) { this.bu = bu; return this.replanear(); }
+    if (!this.enMezcla() || !this.sonando) return; const k = Math.floor(this.pulso / TR), bu = JSON.stringify(this.P.bucle), v = [...this.voces].filter(v => v.mix), vale = !Mezcla.sucia && !Fluido.sucias.size && v.every(x => x.clave === Mezcla.K[x.k]); if (vale && this.bu == bu && !ya) return; if (vale && !ya) { this.bu = bu; return this.replanear(); }
     if (!Mezcla.dar(k) && !ya && this.bpmZ == this.P.bpm) { const [n] = Fluido.falta(this.pulso); if (n) { this.esperaM ||= performance.now(); Fluido.ventana(); if (performance.now() - this.esperaM < 900) return; } } this.esperaM = 0; this.bu = bu; this.bpmZ = this.P.bpm; this.replanear();
   },
   rutas() { rutas.call(this); if (this.liviana && this.duermeEn < this.ctx.currentTime) this.apagar(); },
@@ -165,12 +176,12 @@ Object.assign(pr, {
   /** Tocar una nota con la mezcla sonando: se enchufan solo esa pista, su grupo y los envíos. */
   desvelar(ch) { if (this.liviana && ch.duerme) { ch.toca = 1; ch.hasta = this.ctx.currentTime + 16; for (let c = ch; c; c = this.pis.get(c.p.grupo)) if (c.duerme) { this.enchufar(c); c.recien = 1; } for (const e of ['envA', 'envB']) { const c = this.pis.get(e); if (c?.duerme) this.enchufar(c); } ch.hasta = this.ctx.currentTime + 16; return; } desvelar.call(this, ch); },
   dormir() { if (!this.liviana) return dormir.call(this); const t = this.ctx.currentTime; if (t < (this.ronda || 0)) return; this.ronda = t + .5; if (this.sonando) Fluido.ventana(); for (const v of this.voces) if (!v.mix) v.ch.hasta = Math.max(v.ch.hasta || 0, t + 16); if (t > this.duermeEn) this.apagar(); },
-  tic() { if (this.esperaM) this.revisarMezcla(); if (this.liviana && this.sonando && !this.metro) { this.dormir(); const h = this.pulsoDe(this.ctx.currentTime + 1.6); if (h > this.hasta) this.tramo(h); return; } tic.call(this); if (this.sonando && !this.liviana && this.op.fluido && !this.op.offline && performance.now() > (this.prueba || 0)) { this.prueba = performance.now() + 300; if (Mezcla.lista(this.pulso) && Mezcla.lista(Math.min(this.hasta, this.pulso + 1)) && !Object.keys(this.ses).length && performance.now() - (Mezcla.tCambio || 0) > 600) { this.bu = JSON.stringify(this.P.bucle); this.bpmZ = this.P.bpm; this.aLiviana(); } } },
+  tic() { if (this.esperaM) this.revisarMezcla(); if (this.liviana && this.sonando && !this.metro) { this.dormir(); const h = this.pulsoDe(this.ctx.currentTime + 1.6); if (h > this.hasta) this.tramo(h); return; } tic.call(this); if (this.sonando && !this.liviana && this.op.fluido && !this.op.offline && performance.now() > (this.prueba || 0)) { this.prueba = performance.now() + 300; if (!this.enMezcla() && Mezcla.lista(this.pulso) && Mezcla.lista(Math.min(this.hasta, this.pulso + 1)) && !Object.keys(this.ses).length && performance.now() - (Mezcla.tCambio || 0) > 600) { this.bu = JSON.stringify(this.P.bucle); this.bpmZ = this.P.bpm; this.aLiviana(); } } },
   /** Las pistas venían sonando y la mezcla ya está: se pasa a mitad de camino, con un cruce de 10 ms. */
-  aLiviana() { const T = this.ctx.currentTime + .03, B = this.P.bucle; if (this.hist.at(-1)[0] > T) return; const b = Math.max(this.b0, this.pulsoDe(T)); if (b >= this.hasta) return; this.hasta = b; this.nuevo = true; this.tramo(this.pulsoDe(this.ctx.currentTime + 1.6)); },
-  repasar(ch) { if (this.liviana) return; repasar.call(this, ch); },
+  aLiviana() { const T = this.ctx.currentTime + .03, B = this.P.bucle; if (this.hist.at(-1)[0] > T) return; const b = Math.max(this.b0, this.pulsoDe(T)); if (b >= this.hasta || !Mezcla.lista(b)) return; this.hasta = b; this.nuevo = true; this.tramo(this.pulsoDe(this.ctx.currentTime + 1.6)); },
+  repasar(ch) { if (this.enMezcla()) return this.liviana ? undefined : this.revisarMezcla(); repasar.call(this, ch); },
   parar(s) { const li = this.liviana; parar.call(this, s); if (li && !s) { this.liviana = 0; this.duermeEn = 0; this.rutas(); for (const ch of this.pis.values()) { ch.frio = false; this.compuerta(ch, 1); } } this.esperaM = 0; },
   tocar(b) { if (this.op.fluido && !this.op.offline) { this.bu = JSON.stringify(this.P.bucle); this.bpmZ = this.P.bpm; } return pr_tocar.call(this, b); },
-  lanzar(id, c, q) { if (this.liviana && this.sonando) { this.sinMezcla = 1; this.replanear(); this.sinMezcla = 0; } return lanzar.call(this, id, c, q); },
-  poner(id, k, v) { if (this.op.fluido && !this.op.offline && this.sonando) { Mezcla.sucia = true; } poner.call(this, id, k, v); if (this.liviana && this.sonando) this.revisarMezcla(); }
+  lanzar(id, c, q) { if (this.enMezcla() && this.sonando) { this.sinMezcla = 1; this.replanear(); this.sinMezcla = 0; } return lanzar.call(this, id, c, q); },
+  poner(id, k, v) { if (this.op.fluido && !this.op.offline && this.sonando) { Mezcla.sucia = true; } poner.call(this, id, k, v); if (this.sonando && this.enMezcla()) this.revisarMezcla(); }
 }); }
