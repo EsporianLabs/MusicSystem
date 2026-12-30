@@ -45,7 +45,7 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 Desde la 1.20: barra del tema para ir a cualquier punto (`ir.js`, con los atajos y el recorrido), modulación a tempo de
 cualquier perilla (`modular.js`), ideas con los acordes que suenan en ese lugar (`ideas.js`) y tararear una melodía o un
 ritmo para que lo toque un instrumento (`voz.js`, altura con YIN, de Cheveigné y Kawahara 2002).
-`riff.js` pasa un riff grabado a notas para otro instrumento y lo corta en semicorcheas. `pc.js` arma la versión para usar
+`riff.js` pasa un riff grabado a notas para otro instrumento y lo corta en semicorcheas. Los cortes se prueban sueltos y van a un canal nuevo recién al confirmarlos. `pantalla.js` maneja la librería que se abre desde el borde, “Solo canales” (F) y el botón Guardar. `vst.js` es el puente con plugins VST: saca un canal en MIDI o WAV y trae de vuelta el audio procesado en otro programa. `pc.js` arma la versión para usar
 sin Claude ni internet (`local.js` la hace andar desde una carpeta; `pc.txt` es su página, copia de `index.html`).
 
     pip install numpy scipy soundfile numba pedalboard demucs      # y ffmpeg instalado
