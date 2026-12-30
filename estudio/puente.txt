@@ -53,6 +53,12 @@ def lista():
     return sorted(R, key=lambda x: x["n"].lower())
 
 
+def archivo(r):
+    """En Windows muchos VST3 son una carpeta: el plugin de verdad está adentro."""
+    a = os.path.join(r, "Contents", "x86_64-win", os.path.basename(r))
+    return a if sys.platform == "win32" and os.path.isfile(a) else r
+
+
 class Sesion:
     """Un plugin cargado, con el canal que va a procesar."""
 
@@ -63,7 +69,7 @@ class Sesion:
 
         self.np, self.AudioFile, self.t = np, AudioFile, t
         self.cierra, self.fin, self.suena = threading.Event(), False, True
-        self.p = pedalboard.load_plugin(t["ruta"], plugin_name=t.get("nombre"))
+        self.p = pedalboard.load_plugin(archivo(t["ruta"]), plugin_name=t.get("nombre"))
         if t.get("estado") and os.path.exists(t["estado"]):
             with open(t["estado"], "rb") as f:
                 self.p.raw_state = f.read()
@@ -228,7 +234,7 @@ def main():
                 try:
                     from pedalboard import VST3Plugin
 
-                    N = VST3Plugin.get_plugin_names_for_file(t["ruta"])
+                    N = VST3Plugin.get_plugin_names_for_file(archivo(t["ruta"]))
                 except Exception:
                     pass
             dice(ev="error", que=q, error=m, nombres=N)
