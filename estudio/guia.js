@@ -61,6 +61,7 @@ const GUIA = [
     ['Que un sinte toque el riff de la guitarra', 'Pestaña “Riff y cortes”, abajo. Elegís un sonido y escribe las notas en una pista nueva, en el mismo lugar. Podés pedir solo la melodía, solo los graves o acordes con ese ritmo.', () => abrirRiff('notas')],
     ['Hacerle cortes', 'En “Riff y cortes”, “Cortes”: 16 casilleros por compás. Prendido suena, apagado es silencio. Primero lo escuchás solo; “Poner en un canal nuevo” lo lleva al tema.', () => abrirRiff('cortes')],
     ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, guitarra, saxo, flauta, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
+    ['Usar tus plugins VST', 'En los tres puntos del canal, “Usar un VST en esta pista”. Necesita la app de Sónico instalada desde Claude para Windows. Un efecto va en cualquier canal; un instrumento, en uno de notas.', () => sel.pista && $('cadena')],
     ['Usar el mismo armado en otra canción', 'Menú del nombre del tema, “Usar este armado con otra canción”: copia estructura, sonidos y mezcla.', enBarra('bProy')]]],
   ['Si tocaste algo sin querer', [
     ['Guardar', 'Se guarda solo con cada cambio. Si apagás la compu, al volver está donde lo dejaste. El botón “Guardar”, arriba, le pone nombre a una versión para poder volver.', enBarra('bGua')],
@@ -82,9 +83,9 @@ const GUIA = [
     ['La lista entera', 'Apretá ? en cualquier momento, o el botón “Atajos” de acá arriba. Son los de Ableton, y la C es la tijera.'],
     ['Zoom', 'Ctrl+rueda, + y −. Z acerca a lo elegido, X vuelve, W muestra todo.']]],
   ['Créditos y límites', [
-    ['Qué no hace', 'No abre plugins VST ni proyectos de Ableton. Para seguir en otro programa, exportá las pistas por separado.'],
+    ['Qué no hace', 'No abre proyectos de Ableton. Los plugins VST, solo en la app para Windows y en formato VST3. Para seguir en otro programa, exportá las pistas por separado.'],
     ['De dónde salen los sonidos', 'Instrumentos y percusión: Versilian Community Sample Library y VSCO 2 Community Edition. Guitarras y bajo: FreePats. Flauta de bambú: Simone Piervergili. Todo eso es dominio público: podés vender y editar temas hechos con esos sonidos. Loops de batería: WaivOps EDM-HSE, de Patchbanks (CC BY 4.0): si publicás un tema que los use, nombralos.'],
-    ['Con qué está hecho', 'Separar canciones: Demucs, de Meta (MIT). Pasar a notas: Basic Pitch, de Spotify (Apache 2.0). Los dos corren con ONNX Runtime, de Microsoft (MIT). Estirado de audio: Signalsmith Stretch (MIT). MP3: lamejs (LGPL).']]]
+    ['Con qué está hecho', 'Plugins VST: pedalboard, de Spotify (GPLv3). Separar canciones: Demucs, de Meta (MIT). Pasar a notas: Basic Pitch, de Spotify (Apache 2.0). Los dos corren con ONNX Runtime, de Microsoft (MIT). Estirado de audio: Signalsmith Stretch (MIT). MP3: lamejs (LGPL).']]]
 ];
 const pelar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function mostrar(f) { cerrar(); setTimeout(() => { const e = f(); if (!e) return; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.add('mira'); setTimeout(() => e.classList.remove('mira'), 3200); }, 60); }

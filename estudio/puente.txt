@@ -22,6 +22,13 @@ if sys.platform == "win32":
     os.add_dll_directory(os.path.dirname(sys.executable))  # las librerías de Microsoft que pide pedalboard, por si la compu no las tiene
 salida = os.fdopen(os.dup(1), "w", encoding="utf-8")
 os.dup2(2, 1)
+# Y la entrada también la muevo: en Windows, un plugin que se carga mientras otro hilo espera en la entrada estándar queda trabado para siempre.
+entrada_ = os.fdopen(os.dup(0), "r", encoding="utf-8")
+os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+if os.environ.get("PUENTE_DIAG"):
+    import faulthandler
+
+    faulthandler.dump_traceback_later(25)
 
 
 def carpetas():
@@ -171,7 +178,7 @@ def main():
     cola, s = queue.Queue(), None
 
     def escucha():
-        for r in sys.stdin:
+        for r in entrada_:
             try:
                 d = json.loads(r)
             except ValueError:
