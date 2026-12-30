@@ -1,7 +1,8 @@
 /* Historial de cambios, versión de Sónico y "qué le está pasando a este sonido". */
 
 /* ---------- versiones de Sónico ---------- */
-const VERSION = '1.20', NOVEDADES = [
+const VERSION = '1.21', NOVEDADES = [
+  ['1.21', '30 de diciembre', ['Riff y cortes: el riff de la guitarra pasa a notas y lo toca el sinte que elijas. También lo corta en 16 casilleros por compás', 'Las ideas y lo que tarareás siguen el acorde que suena en cada compás, aunque el tema mezcle escalas', 'Ya no avisa que la tonalidad está mal cuando hay una guitarra o una voz grabada', 'Se puede usar sin Claude: Sónico para la compu']],
   ['1.20', '28 de diciembre', ['Barra del tema: click en cualquier punto y vas ahí. También “Ir a… 1:32”', 'Tararear: cantás y lo toca un bajo, una guitarra o el instrumento que elijas. También ritmos con la boca', 'Ideas que combinan con los acordes que suenan en ese lugar', 'Modular: cualquier perilla va y viene a tempo', 'Automatizar muestra dibujado todo lo que ya se mueve en cada pista', 'Atajos de Ableton, con la C como tijera', 'Recorrido por el programa, en Ayuda', 'Avisa si la tonalidad escrita no es la de las notas, y la corrige']],
   ['1.19', '27 de diciembre', ['Historial de cambios: qué tocaste, cuándo, y deshacer solo eso', 'El ecualizador muestra el sonido en vivo, y las perillas automatizadas se mueven a la vista', 'Mover una perilla automatizada ahora mueve su curva, en vez de no hacer nada', 'Arriba del panel dice qué pista estás tocando y por dónde pasa su sonido', 'Número de versión e instalación a la vista']],
   ['1.18', '27 de diciembre', ['Arreglado: el volumen ya no pega saltos mientras escuchás', 'Bajar como WAV cualquier audio: una voz separada, una frase, un riff', 'Prepara el tema más rápido']],
@@ -13,8 +14,6 @@ function verNovedades() { ventana('Sónico ' + VERSION, h('p', {}, 'Es la versi�
 UI.arranque = async () => { const v = await Caja.leer('cosas', 'version').catch(() => 0); if (v !== VERSION) { Caja.guardar('cosas', 'version', VERSION).catch(() => { }); if (v || (await Caja.claves('proyectos').catch(() => [])).length) avisar('Sónico se actualizó a la ' + VERSION, 'Qué cambió', verNovedades); } };
 
 /* ---------- instalar ---------- */
-function comoInstalar() { ventana('Instalar Sónico', h('p', {}, 'Se instala desde la app de Claude para Windows o Mac, no desde el navegador.'), h('ol', {}, h('li', {}, 'Abrí la app de Claude en la compu y entrá a Sónico desde ahí.'), h('li', {}, 'Arriba a la derecha, en esta misma barra, el botón dice “Instalar”. Si no aparece, buscá “Install as app” o “Instalar como app” en el menú de Sónico.'), h('li', {}, 'Queda con su ícono y su ventana propia, y se actualiza solo.')), h('p', {}, '“Exportar en zip, Markdown o PDF” es otra cosa: baja una copia de la página, no el programa.'), h('p', {}, 'La app instalada puede guardar sus audios aparte. Antes de pasarte, bajá tu tema con “Bajar proyecto con sus audios” y abrilo allá.'), h('div', { class: 'acc' }, h('button', { onclick: cerrar }, 'Cerrar'), h('button', { class: 'fuerte', onclick: () => { cerrar(); bajarProyecto(); } }, 'Bajar mi proyecto'))); }
-UI.instalar = (d, estado) => { $('bIns')?.remove(); if (d?.fs) return; const si = estado == 'available', ya = estado == 'installed' && d.install.open; $('bAy').before(h('button', { id: 'bIns', title: ya ? 'Ya está instalado: abrir su ventana' : 'Tener Sónico como programa, con su ícono y su ventana', onclick: async () => { if (!si && !ya) return comoInstalar(); const r = await d.install[ya ? 'open' : 'request']().catch(() => 'failed'); if (r == 'installed') UI.instalar(d, 'installed'); else if (r == 'failed' || r == 'unavailable') comoInstalar(); } }, ya ? 'Abrir la app' : 'Instalar')); };
 
 /* ---------- historial ----------
    Cada cambio queda anotado con palabras (qué pista, qué perilla, de cuánto a cuánto). Se compara el tema de antes con el de después,
@@ -96,7 +95,7 @@ let corre = null; function correrCurva(p, clave, s, v) {
 /** Pone al día el motor sin llenarlo de pedidos mientras se arrastra. */
 let tDia = 0; const alDia = () => { if (Date.now() - tDia > 90) { tDia = Date.now(); M?.poneteAlDia(P); } };
 const soltarCurva = () => { corre = null; };
-if (UI.ins) UI.instalar(...UI.ins); UI.anota = Reg.anotar; UI.abrioTema = Reg.abrir;
+if (UI.ins) UI.instalar?.(...UI.ins); UI.anota = Reg.anotar; UI.abrioTema = Reg.abrir;
 /** Espectro de lo que suena en una pista ahora mismo, en dB, para 150 frecuencias. Si está sonando la mezcla lista, sale del tramo grabado. */
 const Esp = { N: 4096, re: new Float32Array(4096), im: new Float32Array(4096), ven: Float32Array.from({ length: 4096 }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / 4096)) };
 function fft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) [re[i], re[j], im[i], im[j]] = [re[j], re[i], im[j], im[i]]; } for (let l = 2; l <= n; l <<= 1) { const a = -2 * Math.PI / l, wr = Math.cos(a), wi = Math.sin(a), m = l >> 1; for (let i = 0; i < n; i += l) { let r = 1, s = 0; for (let k = i; k < i + m; k++) { const x = re[k + m] * r - im[k + m] * s, y = re[k + m] * s + im[k + m] * r; re[k + m] = re[k] - x; im[k + m] = im[k] - y; re[k] += x; im[k] += y; const t = r * wr - s * wi; s = r * wi + s * wr; r = t; } } } }

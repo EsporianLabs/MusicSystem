@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Sónico estudio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"><link rel="stylesheet" href="estilo.css"></head>
+<body>
+<header id="barra">
+  <button id="bProy" class="nom" title="Proyectos, guardar, abrir"><span id="nomP">Sónico</span> ▾</button>
+  <div class="gr"><button id="bIni" title="Ir al principio (Inicio)">⏮</button><button id="bPlay" title="Tocar o parar (barra espaciadora)">▶</button><button id="bRec" title="Grabar en la pista armada (R)">●</button><button id="bBuc" title="Repetir el tramo marcado en la regla (L)">⟲</button><button id="bMet" title="Metrónomo">♩</button></div>
+  <div id="tiempo"><div title="Minutos y segundos: por dónde vas / cuánto dura el tema"><output id="seg">0:00,0</output> <span id="segT">/ 0:00</span></div><output id="pos" title="Compás · tiempo · semicorchea">1 · 1 · 1</output></div>
+  <label class="cam" title="Tempo del proyecto. Las canciones importadas se adaptan solas"><input id="bpm" type="number" min="50" max="220" step="0.01"> BPM</label><button id="bTap" title="Tocá varias veces al ritmo">Tap</button>
+  <label class="cam" title="Tonalidad: resalta las notas que combinan y escribe las ideas"><select id="tono" aria-label="Nota"></select><select id="esc" aria-label="Escala"></select></label>
+  <div class="gr" role="tablist"><button id="vArr" role="tab">Arreglo</button><button id="vSes" role="tab">Sesión</button></div>
+  <div class="gr"><button id="bUn" title="Deshacer (Ctrl+Z)">↶</button><button id="bRe" title="Rehacer (Ctrl+Shift+Z)">↷</button></div>
+  <button id="bTec" title="Elegir un instrumento y tocarlo con el teclado de la compu (K)">Tocar</button>
+  <canvas id="vuM" width="120" height="22" title="Nivel general"></canvas><output id="lufs" title="Volumen percibido de los últimos 3 segundos. Club: −8 a −6. Streaming: −14">— LUFS</output>
+  <span class="esp"></span><button id="bAy" title="Guía: cómo se hace cada cosa">Ayuda</button><button id="bExp" class="fuerte">Exportar</button>
+</header>
+<main id="cuerpo">
+  <aside id="lib" aria-label="Librería"><div class="tabs" id="libT"></div><input id="busca" type="search" placeholder="Buscar: kick, dark, riser…" aria-label="Buscar en la librería"><div id="libL"></div><footer id="libF"></footer></aside>
+  <section id="centro">
+    <div id="arr"><div id="herr"></div><div id="tl"><div id="cab"></div><div id="scr"><div id="reg"><canvas id="cReg"></canvas></div><div id="lienzo"><canvas id="cv"></canvas></div></div></div></div>
+    <div id="ses" hidden></div>
+    <div id="nav"></div>
+    <div id="tira" title="Arrastrá para agrandar el panel de abajo"></div>
+    <div id="abajo"><div class="abB"><nav id="abT" class="tabs"></nav><output id="flu" title="Reproducción fluida: cada pista se graba sola en segundo plano, con sus efectos, para que escuchar casi no use procesador. Empieza por donde está el cursor. Si cambiás un efecto o una nota, solo esa pista se graba de nuevo"></output><span id="estado" role="status"></span></div><div id="abC"></div></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog><div id="menu" hidden></div><div id="aviso" role="status" hidden></div>
+<input id="fAud" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.aif,.aiff,.m4a" multiple hidden><input id="fCar" type="file" webkitdirectory multiple hidden><input id="fPro" type="file" accept=".zip" hidden>
+<script src="local.js"></script>
+<script src="datos.js"></script><script src="motor.js"></script><script src="banco.js"></script><script src="fluido.js"></script><script src="estudio.js"></script><script src="arreglo.js"></script><script src="editor.js"></script><script src="cambiar.js"></script><script src="armado.js"></script><script src="mezcla.js"></script><script src="herramientas.js"></script><script src="instrumentos.js"></script><script src="ayuda.js"></script><script src="mover.js"></script><script src="tocar.js"></script><script src="modular.js"></script><script src="ideas.js"></script><script src="riff.js"></script>
+<script src="voz.js"></script><script src="guia.js"></script><script src="historial.js"></script><script src="ir.js"></script>
+<script src="pc.js"></script>
+</body></html>
