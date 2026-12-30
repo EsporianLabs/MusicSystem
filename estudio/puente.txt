@@ -23,12 +23,39 @@ if sys.platform == "win32":
 salida = os.fdopen(os.dup(1), "w", encoding="utf-8")
 os.dup2(2, 1)
 # Y la entrada también la muevo: en Windows, un plugin que se carga mientras otro hilo espera en la entrada estándar queda trabado para siempre.
-entrada_ = os.fdopen(os.dup(0), "r", encoding="utf-8")
+entrada_ = os.dup(0)
 os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
 if os.environ.get("PUENTE_DIAG"):
     import faulthandler
 
     faulthandler.dump_traceback_later(25)
+
+
+def renglones():
+    """Lo que manda Sónico, renglón por renglón. En Windows miro si hay algo antes de leer, para no quedar esperando adentro de la lectura."""
+    b, hay = b"", None
+    if sys.platform == "win32":
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        h, n = wintypes.HANDLE(msvcrt.get_osfhandle(entrada_)), wintypes.DWORD()
+        mira = ctypes.WinDLL("kernel32").PeekNamedPipe
+
+        def hay():
+            while mira(h, None, 0, None, ctypes.byref(n), None):
+                if n.value:
+                    return True
+                time.sleep(0.03)
+            return False
+
+    while hay is None or hay():
+        x = os.read(entrada_, 65536)
+        if not x:
+            break
+        b += x
+        *L, b = b.split(b"\n")
+        yield from (r.decode("utf-8") for r in L)
 
 
 def carpetas():
@@ -184,7 +211,7 @@ def main():
     cola, s = queue.Queue(), None
 
     def escucha():
-        for r in entrada_:
+        for r in renglones():
             try:
                 d = json.loads(r)
             except ValueError:
