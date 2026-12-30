@@ -5,7 +5,7 @@ const T = 343980, FF = 4096, HOP = 1024, CU = 336, BI = 2048, RE = 1536;        
 let ses = {}, base = 'modelos/', donde;
 const pieza = async (f, avisa) => { const r = await fetch(base + f); if (!r.ok) throw Error('No se pudo bajar el separador'); if (!avisa || !r.body) return new Uint8Array(await r.arrayBuffer()); const L = r.body.getReader(), P = []; for (; ;) { const { done, value } = await L.read(); if (done) break; P.push(value); avisa(value.length); } return new Uint8Array(await new Blob(P).arrayBuffer()); };
 async function motor() {
-  if (motor.p) return motor.p; return motor.p = (async () => { ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; ort.env.wasm.wasmBinary = (await pieza('ort.bin')).buffer; ort.env.wasm.wasmPaths = { mjs: new URL('lib/ort-wasm-simd-threaded.asyncify.mjs', self.location.href).href }; ort.env.logLevel = 'error'; })();
+  if (motor.p) return motor.p; return motor.p = (async () => { ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; ort.env.wasm.wasmBinary = (await pieza('ort.bin')).buffer; ort.env.wasm.wasmPaths = { mjs: self.LOCAL_MJS || new URL('lib/ort-wasm-simd-threaded.asyncify.mjs', self.location.href).href }; ort.env.logLevel = 'error'; })();
 }
 async function abrir({ placa }, avisa) {
   await motor(); const M = await (await fetch(base + 'modelos.json')).json(); let b = 0; const P = []; for (const f of M.partes) P.push(await pieza(f, n => avisa({ baja: (b += n) / M.bytes }))); const u = new Uint8Array(M.bytes); let o = 0; for (const p of P) { u.set(p, o); o += p.length; }

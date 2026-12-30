@@ -58,6 +58,8 @@ const GUIA = [
     ['Auriculares y club', 'En auriculares se siente alrededor. En parlantes se siente ancho y profundo, no atrás tuyo. Si el club suma todo a mono, no se pierde el sonido, solo el ancho.']]],
   ['Sacar partes de una canción', [
     ['Herramientas', 'Cargás una canción y la separa en voz, batería, bajo, guitarra, piano y el resto. Te deja riffs, frases, golpes y efectos para usar.', irLib('her')],
+    ['Que un sinte toque el riff de la guitarra', 'Botón “Riff y cortes”, arriba. Elegís un sonido y escribe las notas en una pista nueva, en el mismo lugar. Podés pedir solo la melodía, solo los graves o acordes con ese ritmo.', () => abrirRiff('notas')],
+    ['Hacerle cortes', 'En “Riff y cortes”, “Cortes”: 16 casilleros por compás. Prendido suena, apagado es silencio. El original queda callado en ese pedazo.', () => abrirRiff('cortes')],
     ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, guitarra, saxo, flauta, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
     ['Usar el mismo armado en otra canción', 'Menú del nombre del tema, “Usar este armado con otra canción”: copia estructura, sonidos y mezcla.', enBarra('bProy')]]],
   ['Si tocaste algo sin querer', [

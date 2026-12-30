@@ -25,7 +25,7 @@ async function leerZip(f) {
 const Banco = {
   lib: { sonidos: [], instrumentos: [] }, porId: new Map(), usuario: [], bufs: new Map(), estir: new Map(), pic: new Map(), archivos: new Map(), pend: new Map(), alListo: null, dec: null,
   async abrir() {
-    this.dec = new OfflineAudioContext(2, 1, SR); try { this.lib = await (await fetch('libreria/libreria.json')).json(); } catch { this.sinLib = true; }
+    try { await globalThis.TRAER?.(); } catch (e) { console.warn('traer', e); } this.dec = new OfflineAudioContext(2, 1, SR); try { this.lib = await (await fetch('libreria/libreria.json')).json(); } catch { this.sinLib = true; }
     for (const s of this.lib.sonidos) this.porId.set(s.id, s); this.usuario = await Caja.leer('cosas', 'usuario').catch(() => 0) || []; for (const s of this.usuario) this.porId.set(s.id, s);
   },
   info(id) { return this.proy?.audios[id] || this.porId.get(id); },

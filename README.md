@@ -45,6 +45,8 @@ para club y exportación en WAV, MP3 o pistas separadas. No usa servidor: todo c
 Desde la 1.20: barra del tema para ir a cualquier punto (`ir.js`, con los atajos y el recorrido), modulación a tempo de
 cualquier perilla (`modular.js`), ideas con los acordes que suenan en ese lugar (`ideas.js`) y tararear una melodía o un
 ritmo para que lo toque un instrumento (`voz.js`, altura con YIN, de Cheveigné y Kawahara 2002).
+`riff.js` pasa un riff grabado a notas para otro instrumento y lo corta en semicorcheas. `pc.js` arma la versión para usar
+sin Claude ni internet (`local.js` la hace andar desde una carpeta; `pc.txt` es su página, copia de `index.html`).
 
     pip install numpy scipy soundfile numba pedalboard demucs      # y ffmpeg instalado
     git clone https://github.com/sgossner/VCSL && git clone https://github.com/patchbanks/WaivOps-EDM-HSE

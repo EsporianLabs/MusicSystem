@@ -55,6 +55,7 @@ const PASEO = [
   ['Cambiar un sonido', 'Prueba otros instrumentos u otros golpes en esa misma pista, mientras el tema suena.', () => pestana('cam'), () => abreTab('cam')],
   ['Lo que se mueve solo', 'Acá ves cada curva de la pista: qué mueve, entre qué valores y en qué compases. “En un tramo” hace subidas. “Todo el tiempo” modula: wah, trémolo, robot.', () => $('abajo'), () => { const p = conCurva(); if (p) sel.pista = p.id; abreTab('aut'); }],
   ['Ideas que combinan', 'Mira qué acordes suenan en ese lugar y te escribe bajos, arpegios y melodías con esas notas. ▶ la escucha sola; “Poner y escuchar” la prueba en el tema.', () => $('abajo'), () => abreTab('ide')],
+  ['Riff y cortes', 'La guitarra pasa a notas y la toca el sinte que elijas. En “Cortes” la picás en 16 casilleros por compás.', () => $('abajo'), () => abreTab('rif')],
   ['Tararear', 'Cantás “tan, tan, tum” y sale tocado por un bajo, una guitarra o lo que elijas. También hace ritmos con la boca.', () => $('abajo'), () => abreTab('voz')],
   ['Sonidos y recortes', 'La librería. En “Herramientas” separás una canción en voz, batería, bajo y guitarra, y te da frases, golpes y riffs sueltos para poner donde quieras.', () => $('lib'), () => { $('lib').classList.remove('cerr'); if (innerWidth < 821) $('lib').classList.add('abre'); }],
   ['Si tocaste algo sin querer', 'Historial dice qué cambió, cuándo y de cuánto a cuánto. “Deshacer solo esto” no pierde lo demás.', () => $('bHis')],
