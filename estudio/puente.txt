@@ -1,0 +1,235 @@
+"""Puente entre Sónico y los plugins VST3 de la compu.
+
+Sónico lo abre como programa aparte y le habla por renglones de JSON (entrada y salida estándar). No usa internet ni abre puertos.
+Un proceso por plugin: si un plugin se cuelga, se cae este programa y no Sónico.
+Usa pedalboard, de Spotify, que sabe cargar VST3, mostrar su ventana y pasarle audio.
+"""
+import base64, json, os, queue, sys, threading, time
+
+SR = 44100
+BLOQUE = 2048
+candado = threading.Lock()
+
+
+def dice(**d):
+    with candado:
+        salida.write(json.dumps(d) + "\n")
+        salida.flush()
+
+
+# Hay plugins que escriben mensajes propios en la salida: los mando a otro lado para que no se mezclen con los nuestros.
+if sys.platform == "win32":
+    os.add_dll_directory(os.path.dirname(sys.executable))  # las librerías de Microsoft que pide pedalboard, por si la compu no las tiene
+salida = os.fdopen(os.dup(1), "w", encoding="utf-8")
+os.dup2(2, 1)
+
+
+def carpetas():
+    e, h = os.environ, os.path.expanduser("~")
+    if sys.platform == "win32":
+        L = [e.get("CommonProgramW6432") or e.get("CommonProgramFiles", r"C:\Program Files\Common Files"), os.path.join(e.get("LOCALAPPDATA", h), "Programs", "Common")]
+        return [os.path.join(x, "VST3") for x in L]
+    if sys.platform == "darwin":
+        return ["/Library/Audio/Plug-Ins/VST3", h + "/Library/Audio/Plug-Ins/VST3"]
+    return ["/usr/lib/vst3", "/usr/local/lib/vst3", h + "/.vst3"]
+
+
+def lista():
+    R, visto = [], set()
+    for c in carpetas():
+        for d, D, F in os.walk(c):
+            for n in sorted(D + F):
+                if n.lower().endswith(".vst3") and n.lower() not in visto:
+                    visto.add(n.lower())
+                    R.append({"ruta": os.path.join(d, n), "n": n[:-5], "de": os.path.basename(d) if d != c else ""})
+            D[:] = [x for x in D if not x.lower().endswith(".vst3")]
+    return sorted(R, key=lambda x: x["n"].lower())
+
+
+class Sesion:
+    """Un plugin cargado, con el canal que va a procesar."""
+
+    def __init__(self, t):
+        import numpy as np
+        import pedalboard
+        from pedalboard.io import AudioFile
+
+        self.np, self.AudioFile, self.t = np, AudioFile, t
+        self.cierra, self.fin, self.suena = threading.Event(), False, True
+        self.p = pedalboard.load_plugin(t["ruta"], plugin_name=t.get("nombre"))
+        if t.get("estado") and os.path.exists(t["estado"]):
+            with open(t["estado"], "rb") as f:
+                self.p.raw_state = f.read()
+        self.inst = bool(self.p.is_instrument)
+        self.midi = [((int(a), int(b), int(c)), float(s)) for s, a, b, c in t.get("midi") or []]
+        if self.inst and not self.midi:
+            raise RuntimeError("INSTRUMENTO")
+        self.x = None
+
+    def entrada(self, ruta, en):
+        """El sonido del canal, para los efectos: primero los compases que se repiten, después entero. Empieza en el segundo `en`."""
+        with self.AudioFile(ruta) as f:
+            x = f.read(f.frames)
+        x = self.np.repeat(x, 2, 0) if len(x) == 1 else x[:2]
+        self.x = self.np.pad(x, ((0, 0), (int(round(en * SR)), 0))) if en else x
+
+    def bloque(self, i, n):
+        """n muestras del bucle desde i."""
+        if not self.inst:
+            return self.p.process(self.x[:, i:i + n], SR, buffer_size=n, reset=False)
+        a, d = i / SR, n / SR
+        N = [(m, s - a) for m, s in self.midi if a <= s < a + d]
+        if i == self.desde:  # al dar la vuelta, que no quede ninguna nota colgada
+            N = [((128, k, 0), 0.0) for k in {m[1] for m, _ in self.midi}] + N
+        return self.p.process(N, duration=d, sample_rate=SR, num_channels=2, buffer_size=n, reset=False)
+
+    def bucle(self):
+        """Repite unos compases pasando por el plugin, así se escucha cada perilla mientras se mueve."""
+        try:
+            from pedalboard.io import AudioStream, StreamResampler
+
+            n = BLOQUE
+            self.desde = int(self.t["desde"] * SR)
+            hasta = max(self.desde + n, int(self.t["hasta"] * SR))
+            if self.x is not None:
+                hasta = min(hasta, self.x.shape[1])
+            with AudioStream(output_device_name=AudioStream.default_output_device_name, buffer_size=2 * n) as s:
+                placa = s.sample_rate
+                pasa = StreamResampler(SR, placa, 2) if abs(placa - SR) > 1 else None  # muchas placas de Windows trabajan a 48.000
+                i = self.desde
+                dice(ev="suena")
+                while not self.fin:
+                    if not self.suena:
+                        time.sleep(0.05)
+                        continue
+                    k = min(n, hasta - i)
+                    y = self.bloque(i, k)
+                    if y.shape[1]:
+                        y = self.np.repeat(y, 2, 0) if len(y) == 1 else y[:2]
+                        y = self.np.ascontiguousarray(self.np.clip(y, -1, 1), dtype=self.np.float32)
+                        y = pasa.process(y) if pasa else y
+                        if y.shape[1]:
+                            s.write(y, placa)
+                    i = self.desde if i + k >= hasta else i + k
+        except Exception as e:
+            dice(ev="mudo", error=str(e))
+
+    def ventana(self):
+        # el primer bloque va en el hilo principal: ahí el plugin se prepara, y muchos no dejan hacerlo desde otro
+        if self.inst:
+            self.p.process([], duration=BLOQUE / SR, sample_rate=SR, num_channels=2, buffer_size=BLOQUE, reset=True)
+        else:
+            self.p.process(self.np.zeros((2, BLOQUE), self.np.float32), SR, buffer_size=BLOQUE, reset=True)
+        self.h = threading.Thread(target=self.bucle, daemon=True)
+        self.h.start()
+        self.cierra.clear()
+        self.p.show_editor(self.cierra)
+
+    def callar(self):
+        self.fin = True
+        if getattr(self, "h", None):
+            self.h.join(3)
+
+    def aplicar(self, salida_, estado):
+        np = self.np
+        self.callar()
+        with open(estado, "wb") as f:
+            f.write(self.p.raw_state)
+        dur, cola = float(self.t["dur"]), 8.0
+        lat = int(getattr(self.p, "reported_latency_samples", 0) or 0)
+        n = int((dur + cola) * SR)
+        if self.inst:
+            y = self.p.process(self.midi, duration=n / SR + lat / SR, sample_rate=SR, num_channels=2, reset=True)
+        else:
+            x = np.zeros((2, n + lat + 8192), np.float32)
+            k = min(self.x.shape[1], x.shape[1])
+            x[:, :k] = self.x[:2, :k]
+            y = self.p.process(x, SR, reset=True)
+        y = np.repeat(y, 2, 0) if len(y) == 1 else y[:2]
+        y = np.nan_to_num(y[:, :n])
+        pico = float(np.abs(y).max()) if y.size else 0.0
+        if pico < 1e-5:
+            raise RuntimeError("MUDO")
+        # la cola se corta donde ya no se escucha, pero nunca antes del final del canal
+        v = np.nonzero(np.abs(y).max(0) > 2e-4)[0]
+        y = y[:, :max(int(v[-1]) + SR // 10, int(dur * SR))]
+        if pico > 0.99:
+            y = y * (0.99 / pico)
+        with self.AudioFile(salida_, "w", SR, 2, bit_depth=24) as f:
+            f.write(np.ascontiguousarray(y, dtype=np.float32))
+        partes, M = [], 4 << 20
+        with open(salida_, "rb") as f:
+            while b := f.read(M):
+                partes.append(f"{salida_}.{len(partes)}")
+                with open(partes[-1], "wb") as g:
+                    g.write(b)
+        os.remove(salida_)
+        return {"partes": partes, "dur": y.shape[1] / SR, "bajado": 20 * float(np.log10(0.99 / pico)) if pico > 0.99 else 0}
+
+
+def main():
+    cola, s = queue.Queue(), None
+
+    def escucha():
+        for r in sys.stdin:
+            try:
+                d = json.loads(r)
+            except ValueError:
+                continue
+            q = d.get("que")
+            if s_()[0] is not None:
+                if q == "suena":
+                    s_()[0].suena = bool(d["si"])
+                    continue
+                s_()[0].cierra.set()
+            cola.put(d)
+        if s_()[0] is not None:
+            s_()[0].cierra.set()
+        cola.put({"que": "salir"})
+
+    ref = [None]
+    s_ = lambda: ref
+    threading.Thread(target=escucha, daemon=True).start()
+    dice(ev="listo")
+    while True:
+        d = cola.get()
+        q = d.get("que")
+        try:
+            if q == "salir":
+                break
+            if q == "lista":
+                dice(ev="lista", L=lista())
+            elif q == "cargar":
+                with open(d["trabajo"], encoding="utf-8") as f:
+                    t = json.load(f)
+                s = Sesion(t)
+                ref[0] = s
+                dice(ev="cargado", n=s.p.name, inst=s.inst)
+            elif q == "entrada":
+                s.entrada(d["ruta"], float(d.get("en", 0)))
+                dice(ev="entro")
+            elif q == "ventana":
+                s.fin = False
+                s.ventana()
+                s.callar()
+                dice(ev="cerrada")
+            elif q == "aplicar":
+                dice(ev="hecho", **s.aplicar(d["salida"], d["estado"]))
+        except Exception as e:
+            m, N = str(e), []
+            if q == "cargar" and "contains" in m and "plugins" in m:  # un archivo con varios plugins adentro
+                try:
+                    from pedalboard import VST3Plugin
+
+                    N = VST3Plugin.get_plugin_names_for_file(t["ruta"])
+                except Exception:
+                    pass
+            dice(ev="error", que=q, error=m, nombres=N)
+    if s:
+        s.callar()
+    salida.flush()
+    os._exit(0)  # algunos plugins se cuelgan al cerrarse prolijo
+
+
+if __name__ == "__main__":
+    main()

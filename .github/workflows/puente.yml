@@ -1,0 +1,14 @@
+# Prueba el puente VST en Windows de verdad, cuando cambia algo del puente.
+name: Puente VST en Windows
+on:
+  push:
+    paths: [estudio/vst.js, estudio/puente.txt, pruebas/puente.js, .github/workflows/puente.yml]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node pruebas/puente.js
