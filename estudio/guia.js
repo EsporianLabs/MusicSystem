@@ -14,7 +14,7 @@ const GUIA = [
     ['Probar algo sin arruinar el tema', '“Guardar una copia”: seguís en la copia y el original queda igual. La versión extendida también se hace en una copia.', enBarra('bProy')],
     ['Copia de seguridad', '“Bajar proyecto con sus audios” arma un .zip con todo. Los audios que importás viven solo en este navegador: si borrás sus datos o cambiás de compu, los necesitás.', enBarra('bProy')]]],
   ['Tocar un instrumento', [
-    ['Elegir y tocar', 'Botón “Tocar”, arriba. Elegís el instrumento y usás el teclado de la compu: A S D F G H J K son las blancas; W E T Y U, las negras. Z y X cambian de octava. También con el mouse o un teclado MIDI.', enBarra('bTec')],
+    ['Elegir y tocar', 'Pestaña “Tocar”, abajo. Elegís el instrumento y usás el teclado de la compu: A S D F G H J K son las blancas; W E T Y U, las negras. Z y X cambian de octava. También con el mouse o un teclado MIDI.', irTab('toc')],
     ['Que no se pueda pifiar', 'En el panel, “Solo las que combinan”: cada tecla es una nota de la tonalidad del tema. En “Todas las notas”, las que combinan tienen un punto verde.', irTab('toc')],
     ['Acordes', 'Los siete botones, o las teclas 1 a 7, tocan acordes enteros. El borde verde marca los que van bien después del último; “parecido” comparte dos notas. Si el tema está sonando, muestra qué acorde suena.', irTab('toc')],
     ['Ideas por género', 'A la derecha: elegís el género y te da sonidos, vueltas de acordes y dibujos. ▶ escucha, + lo pone en el tema.', irTab('toc')],
@@ -46,7 +46,7 @@ const GUIA = [
     ['Entender una perilla', 'Dejá el mouse quieto un segundo encima: dice qué hace, qué significa el valor que tiene y ofrece ajustes.', irTab('dis')],
     ['Aplicarlo a varias pistas', 'Agrupalas y poné el efecto en el grupo. Click derecho en la pista para agrupar.']]],
   ['Automatizar', [
-    ['Que algo se mueva solo', 'Elegí la pista y tocá “Automatizar”, arriba del arreglo o en la pestaña de abajo. Elegís qué se mueve (filtro, reverb, paneo, volumen), con qué dibujo y en qué parte del tema. “Poner en el tema” lo hace.', enHerr('Automatizar')],
+    ['Que algo se mueva solo', 'Elegí la pista y tocá la pestaña “Automatizar”, abajo. Elegís qué se mueve (filtro, reverb, paneo, volumen), con qué dibujo y en qué parte del tema. “Poner en el tema” lo hace.', irTab('aut')],
     ['Desde una perilla', 'Cada perilla de “Sonido y efectos” tiene una ∿ al lado. Un click y elegís cómo se mueve. Si está en rojo, ya tiene curva.', irTab('dis')],
     ['Retocar la curva', 'Queda dibujada debajo de la pista. Click pone un punto, arrastrar lo mueve, doble click lo saca, Shift y arrastrar dibuja a mano. La A la muestra o la esconde.'],
     ['Modular: todo el tiempo', '“Todo el tiempo (modular)” hace que una perilla vaya y venga a tempo durante todo el tema: wah, trémolo, robot, de lado a lado.', irTab('aut')],
@@ -58,12 +58,15 @@ const GUIA = [
     ['Auriculares y club', 'En auriculares se siente alrededor. En parlantes se siente ancho y profundo, no atrás tuyo. Si el club suma todo a mono, no se pierde el sonido, solo el ancho.']]],
   ['Sacar partes de una canción', [
     ['Herramientas', 'Cargás una canción y la separa en voz, batería, bajo, guitarra, piano y el resto. Te deja riffs, frases, golpes y efectos para usar.', irLib('her')],
-    ['Que un sinte toque el riff de la guitarra', 'Botón “Riff y cortes”, arriba. Elegís un sonido y escribe las notas en una pista nueva, en el mismo lugar. Podés pedir solo la melodía, solo los graves o acordes con ese ritmo.', () => abrirRiff('notas')],
-    ['Hacerle cortes', 'En “Riff y cortes”, “Cortes”: 16 casilleros por compás. Prendido suena, apagado es silencio. El original queda callado en ese pedazo.', () => abrirRiff('cortes')],
+    ['Que un sinte toque el riff de la guitarra', 'Pestaña “Riff y cortes”, abajo. Elegís un sonido y escribe las notas en una pista nueva, en el mismo lugar. Podés pedir solo la melodía, solo los graves o acordes con ese ritmo.', () => abrirRiff('notas')],
+    ['Hacerle cortes', 'En “Riff y cortes”, “Cortes”: 16 casilleros por compás. Prendido suena, apagado es silencio. Primero lo escuchás solo; “Poner en un canal nuevo” lo lleva al tema.', () => abrirRiff('cortes')],
     ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, guitarra, saxo, flauta, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
+    ['Usar tus plugins VST', 'En los tres puntos del canal, “Usar un VST en esta pista”. Necesita la app de Sónico instalada desde Claude para Windows. Un efecto va en cualquier canal; un instrumento, en uno de notas. Si no aparece alguno, “Buscar de nuevo” o “Agregar carpeta…”.', () => sel.pista && $('cadena')],
     ['Usar el mismo armado en otra canción', 'Menú del nombre del tema, “Usar este armado con otra canción”: copia estructura, sonidos y mezcla.', enBarra('bProy')]]],
   ['Si tocaste algo sin querer', [
-    ['Historial', 'Botón “Historial”, arriba. Cada renglón dice la hora, la pista y de cuánto a cuánto. Click: te lleva a lo que tocaste. “Deshacer solo esto” no pierde lo que hiciste después.', enBarra('bHis')],
+    ['Guardar', 'Se guarda solo con cada cambio. Si apagás la compu, al volver está donde lo dejaste. El botón “Guardar”, arriba, le pone nombre a una versión para poder volver.', enBarra('bGua')],
+    ['Recuperar un solo canal', '“Guardar”, “Ver versiones”: al lado de cada una, “Traer un canal”. Entra abajo del actual, sin borrar nada.', () => verVersiones()],
+    ['Historial', 'Pestaña “Historial”, abajo. Cada renglón dice la hora, la pista y de cuánto a cuánto. Click: te lleva a lo que tocaste. “Deshacer solo esto” no pierde lo que hiciste después.', irTab('his')],
     ['En qué pista estás', 'Arriba del panel de abajo está el nombre de la pista y por dónde pasa su sonido. Un filtro puede estar en el grupo o en el máster. ∿ quiere decir que se mueve solo.', () => $('cadena')],
     ['Perillas que se mueven solas', 'Tienen el arco rojo. Si las movés, sube o baja toda su curva. Para dejarlas fijas: click derecho, “Borrar curva”.']]],
   ['Mezcla y exportar', [
@@ -76,12 +79,13 @@ const GUIA = [
     ['Cuando cambiás algo', 'Volumen, paneo, mudo y solo no obligan a grabar de nuevo. Un efecto o una nota, solo esa pista. La próxima vez que abras el tema ya va a estar.'],
     ['Si igual se corta', 'Cerrá otros programas pesados y pestañas. En una notebook, enchufala: con batería baja la velocidad.']]],
   ['Atajos', [
+    ['Más lugar para los canales', 'La F esconde los paneles y deja solo los canales. La librería se abre desde las palabras del borde izquierdo; otro click la cierra.', () => $('riel')],
     ['La lista entera', 'Apretá ? en cualquier momento, o el botón “Atajos” de acá arriba. Son los de Ableton, y la C es la tijera.'],
     ['Zoom', 'Ctrl+rueda, + y −. Z acerca a lo elegido, X vuelve, W muestra todo.']]],
   ['Créditos y límites', [
-    ['Qué no hace', 'No abre plugins VST ni proyectos de Ableton. Para seguir en otro programa, exportá las pistas por separado.'],
+    ['Qué no hace', 'No abre proyectos de Ableton. Los plugins VST, solo en la app para Windows y en formato VST3. Para seguir en otro programa, exportá las pistas por separado.'],
     ['De dónde salen los sonidos', 'Instrumentos y percusión: Versilian Community Sample Library y VSCO 2 Community Edition. Guitarras y bajo: FreePats. Flauta de bambú: Simone Piervergili. Todo eso es dominio público: podés vender y editar temas hechos con esos sonidos. Loops de batería: WaivOps EDM-HSE, de Patchbanks (CC BY 4.0): si publicás un tema que los use, nombralos.'],
-    ['Con qué está hecho', 'Separar canciones: Demucs, de Meta (MIT). Pasar a notas: Basic Pitch, de Spotify (Apache 2.0). Los dos corren con ONNX Runtime, de Microsoft (MIT). Estirado de audio: Signalsmith Stretch (MIT). MP3: lamejs (LGPL).']]]
+    ['Con qué está hecho', 'Plugins VST: pedalboard, de Spotify (GPLv3). Separar canciones: Demucs, de Meta (MIT). Pasar a notas: Basic Pitch, de Spotify (Apache 2.0). Los dos corren con ONNX Runtime, de Microsoft (MIT). Estirado de audio: Signalsmith Stretch (MIT). MP3: lamejs (LGPL).']]]
 ];
 const pelar = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function mostrar(f) { cerrar(); setTimeout(() => { const e = f(); if (!e) return; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.classList.add('mira'); setTimeout(() => e.classList.remove('mira'), 3200); }, 60); }
@@ -91,5 +95,7 @@ let abrirGuia = function (t = temaG) {
   const pon = (t, q = '') => { const w = pelar(q).split(/\s+/).filter(Boolean); if (!w.length) temaG = t; T.replaceChildren(...GUIA.map(([n], i) => h('button', { role: 'tab', 'aria-selected': String(!w.length && i == t), onclick: () => { B.value = ''; pon(i); } }, n))); if (!w.length) X.replaceChildren(h('h3', {}, GUIA[t][0]), ...GUIA[t][1].flatMap(una)); else { const R = GUIA.flatMap(([n, L]) => L.filter(x => w.every(p => pelar(n + ' ' + x[0] + ' ' + x[1]).includes(p)))); X.replaceChildren(h('h3', {}, R.length ? 'Encontré esto' : 'No encontré nada con eso'), ...R.flatMap(una)); } X.scrollTop = 0; };
   const B = h('input', { type: 'search', placeholder: 'Buscar: cortar, eco, grabar, guardar…', 'aria-label': 'Buscar en la guía', oninput: () => pon(temaG, B.value) }); const d = ventana('Cómo se usa', h('div', { class: 'guC' }, h('b', {}, 'Cómo se usa'), B, h('button', { onclick: cerrar }, 'Cerrar')), h('div', { class: 'guB' }, T, X)); d.classList.add('gui'); d.addEventListener('close', () => d.classList.remove('gui'), { once: true }); pon(t); B.focus();
 };
-/* Datos de rendimiento, en tu propia cuenta: cortes, núcleos y cuánto está listo. Sirve para saber qué pasa en tu compu cuando algo se traba. */
-{ let u = 0, seg = 0, ant = 0; setInterval(() => { if (!M?.sonando) return; seg += 5; const c = ctx.playbackStats?.underrunEvents ?? ctx.playoutStats?.fallbackFramesEvents ?? -1; if (c > ant + 2) Fluido.fragil = true; if (c > ant || seg % 60 == 0) { if (Date.now() - u < 3e4) return; u = Date.now(); ant = c; const F = [...M.pis.values()].filter(x => Fluido.sirve(x.p)); nube?.doc('rendimiento').set({ fecha: u, tema: P.n, cortes: c, segundos: seg, nucleos: navigator.hardwareConcurrency, memoria: navigator.deviceMemory || 0, fluida: $('flu').textContent, grabadas: F.filter(x => x.frio).length, pistas: F.length, malas: Fluido.mal.size, disco: !!Disco.db, mb: Math.round(Fluido.peso / 1e6), nav: navigator.userAgent }).catch(() => { }); } }, 5000); }
+/* Datos de rendimiento: cortes de audio, núcleos y cuánto está listo, para encontrar por qué se traba. Apagado salvo que quien lo usa lo prenda. Apagado, borra lo que hubiera. */
+const Medir = { si: false, async poner(v) { this.si = v; await Caja.guardar('cosas', 'medir', v).catch(() => { }); if (!v) await nube?.doc('rendimiento').delete().catch(() => { }); } };
+Caja.leer('cosas', 'medir').then(v => { Medir.si = v === true; }).catch(() => { }); { let n = 0; const t = setInterval(() => { if (++n > 60 || Medir.si) return clearInterval(t); if (nube) { clearInterval(t); nube.doc('rendimiento').delete().catch(() => { }); } }, 2000); }
+{ let u = 0, seg = 0, ant = 0; setInterval(() => { if (!M?.sonando) return; seg += 5; const c = ctx.playbackStats?.underrunEvents ?? ctx.playoutStats?.fallbackFramesEvents ?? -1; if (c > ant + 2) { Fluido.fragil = true; Fluido.tF = Date.now(); } else if (Fluido.fragil && Date.now() - Fluido.tF > 45e3) Fluido.fragil = false; if (!Medir.si) { ant = Math.max(ant, c); return; } if (c > ant || seg % 60 == 0) { if (Date.now() - u < 3e4) return; u = Date.now(); ant = c; const F = [...M.pis.values()].filter(x => Fluido.sirve(x.p)); nube?.doc('rendimiento').set({ fecha: u, tema: P.n, cortes: c, segundos: seg, nucleos: navigator.hardwareConcurrency, memoria: navigator.deviceMemory || 0, fluida: $('flu').textContent, grabadas: F.filter(x => x.frio).length, pistas: F.length, malas: Fluido.mal.size, disco: !!Disco.db, mb: Math.round(Fluido.peso / 1e6), nav: navigator.userAgent }).catch(() => { }); } }, 5000); }
