@@ -61,7 +61,7 @@ const GUIA = [
     ['Que un sinte toque el riff de la guitarra', 'Pestaña “Riff y cortes”, abajo. Elegís un sonido y escribe las notas en una pista nueva, en el mismo lugar. Podés pedir solo la melodía, solo los graves o acordes con ese ritmo.', () => abrirRiff('notas')],
     ['Hacerle cortes', 'En “Riff y cortes”, “Cortes”: 16 casilleros por compás. Prendido suena, apagado es silencio. Primero lo escuchás solo; “Poner en un canal nuevo” lo lleva al tema.', () => abrirRiff('cortes')],
     ['Tocar un riff con otro instrumento', 'La ♪ de un riff lo pasa a piano, guitarra, saxo, flauta, chelos y otros. Los tres puntos lo dan vuelta, lo cortan o arman uno nuevo.', irLib('her')],
-    ['Usar tus plugins VST', 'En los tres puntos del canal, “Usar un VST en esta pista”. Necesita la app de Sónico instalada desde Claude para Windows. Un efecto va en cualquier canal; un instrumento, en uno de notas.', () => sel.pista && $('cadena')],
+    ['Usar tus plugins VST', 'En los tres puntos del canal, “Usar un VST en esta pista”. Necesita la app de Sónico instalada desde Claude para Windows. Un efecto va en cualquier canal; un instrumento, en uno de notas. Si no aparece alguno, “Buscar de nuevo” o “Agregar carpeta…”.', () => sel.pista && $('cadena')],
     ['Usar el mismo armado en otra canción', 'Menú del nombre del tema, “Usar este armado con otra canción”: copia estructura, sonidos y mezcla.', enBarra('bProy')]]],
   ['Si tocaste algo sin querer', [
     ['Guardar', 'Se guarda solo con cada cambio. Si apagás la compu, al volver está donde lo dejaste. El botón “Guardar”, arriba, le pone nombre a una versión para poder volver.', enBarra('bGua')],

@@ -1,7 +1,8 @@
 /* Historial de cambios, versión de Sónico y "qué le está pasando a este sonido". */
 
 /* ---------- versiones de Sónico ---------- */
-const VERSION = '1.23', NOVEDADES = [
+const VERSION = '1.24', NOVEDADES = [
+  ['1.24', '31 de diciembre', ['VST: busca en más carpetas, podés agregar la tuya, y si no encuentra un plugin te dice por qué', 'Dos plugins gratis más: Dexed y QDelay']],
   ['1.23', '30 de diciembre', ['Plugins VST: en la app de Sónico para Windows abrís tus VST3 sin salir. Movés las perillas escuchando el canal y el resultado queda en el tema', 'Lo que pusiste se puede volver a abrir con las perillas donde las dejaste', 'Dos plugins gratis para instalar con un click: Dragonfly Reverb y el sinte OB-Xf']],
   ['1.22', '30 de diciembre', ['Pantalla ordenada: la librería se abre y se cierra desde el borde izquierdo, y con la F quedan solo los canales', 'Los canales tienen número, y el elegido se ve claro', 'Copiar y pegar: el clip va al lado del original. Ctrl+D duplica el canal entero', 'Cortes: los escuchás sin tocar el tema, y recién van a un canal nuevo cuando lo decidís', 'Botón Guardar, versiones con nombre, y traer un solo canal de una versión anterior', 'Arranca antes: prepara el sonido con más núcleos y no espera a los canales que no suenan', 'Usar un VST: saca el canal en WAV o MIDI y lo trae de vuelta a su lugar', 'Ya no guarda datos de tu compu, salvo que lo prendas en Ayuda']],
   ['1.21', '30 de diciembre', ['Riff y cortes: el riff de la guitarra pasa a notas y lo toca el sinte que elijas. También lo corta en 16 casilleros por compás', 'Las ideas y lo que tarareás siguen el acorde que suena en cada compás, aunque el tema mezcle escalas', 'Ya no avisa que la tonalidad está mal cuando hay una guitarra o una voz grabada', 'Se puede usar sin Claude: Sónico para la compu']],
