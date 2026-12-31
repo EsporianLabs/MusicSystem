@@ -70,11 +70,11 @@ def carpetas():
 
 def lista(mias=()):
     """Los VST3 de las carpetas oficiales, de las que agregó la persona y de los lugares donde algunos programas los dejan. También los VST2, para poder avisar que esos no sirven."""
-    R, visto, viejos, de32, L, fin = [], set(), set(), set(), [(c, 9) for c in [*carpetas(), *mias]], time.time() + 12
+    R, visto, viejos, de32, L, fin = [], set(), set(), set(), [(c, 9) for c in [*carpetas(), *mias]], time.time() + 7
     if sys.platform == "win32":
         e = os.environ
         pf = e.get("ProgramW6432") or e.get("ProgramFiles", r"C:\Program Files")
-        L += [(pf, 4), (e.get("ProgramFiles(x86)", pf), 4), (os.path.join(e.get("APPDATA", pf), "VST3"), 6)] + [(d + ":\\", 3) for d in "DEFG" if os.path.isdir(d + ":\\")]
+        L += [(pf, 3), (e.get("ProgramFiles(x86)", pf), 3), (os.path.join(e.get("APPDATA", pf), "VST3"), 6)] + [(d + ":\\", 3) for d in "DEFG" if os.path.isdir(d + ":\\")]
     for c, hondo in L:
         for d, D, F in os.walk(c):
             if time.time() > fin and hondo < 9:
@@ -88,7 +88,7 @@ def lista(mias=()):
                     R.append({"ruta": os.path.join(d, n), "n": n[:-5], "de": os.path.basename(d) if d != c else ""})
                 elif b.endswith(".dll") and ("vstplugin" in d.lower() or "vst2" in d.lower()):
                     viejos.add(n[:-4])
-            D[:] = [x for x in D if not x.lower().endswith(".vst3") and x.lower() not in ("windows", "$recycle.bin", "windowsapps", "node_modules")] if d[len(c):].count(os.sep) < hondo else []
+            D[:] = [x for x in D if not x.lower().endswith(".vst3") and x.lower() not in ("windows", "$recycle.bin", "windowsapps", "node_modules", "microsoft visual studio", "windows kits", "dotnet", "android", "steamapps")] if d[len(c):].count(os.sep) < hondo else []
     return {"L": sorted(R, key=lambda x: x["n"].lower()), "viejos": sorted(viejos)[:200], "de32": sorted(x for x in de32 if x.lower() + ".vst3" not in visto)[:200], "donde": [*carpetas(), *mias]}
 
 
